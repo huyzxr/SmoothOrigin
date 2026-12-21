@@ -41,7 +41,7 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
         }
 
         initPrefs();
-        XposedBridge.log(TAG + ": Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v1.0.0)");
+        XposedBridge.log(TAG + ": Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v1.1.0)");
 
         hookApplicationForLiveReload(lpparam);
         hookParamProvider(lpparam);

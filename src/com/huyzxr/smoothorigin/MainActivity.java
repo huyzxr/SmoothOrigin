@@ -7,40 +7,53 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
-import android.widget.Button;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.Locale;
 
 public class MainActivity extends Activity {
+    private static final String GITHUB_USER = "huyzxr";
+    private static final String GITHUB_PROFILE_URL = "https://github.com/huyzxr";
+    private static final String GITHUB_REPO_URL = "https://github.com/huyzxr/SmoothOrigin";
+    private static final String GITHUB_RELEASES_URL = "https://github.com/huyzxr/SmoothOrigin/releases/latest";
+
     private final SmoothOriginConfig mConfig = new SmoothOriginConfig();
     private SharedPreferences mPrefs;
 
-    private Switch mMasterSwitch;
-    private RadioGroup mBlurGroup;
+    private LiquidGlassUi.IosGlassSwitch mMasterSwitch;
+    private LiquidGlassUi.IosSegmentedControl mBlurSegment;
     private SeekBar mSpeedBar;
     private SeekBar mBounceBar;
     private SeekBar mZoomBar;
-    private Switch mFastSettleSwitch;
-    private Switch mDebugSwitch;
+    private LiquidGlassUi.IosGlassSwitch mFastSettleSwitch;
+    private LiquidGlassUi.IosGlassSwitch mDebugSwitch;
 
     private TextView mSpeedValue;
     private TextView mBounceValue;
     private TextView mZoomValue;
-    private TextView mTelemetryView;
+    private TextView mStatOpen;
+    private TextView mStatClose;
+    private TextView mStatZoom;
+    private TextView mStatMode;
+
+    private ImageView mAvatarView;
+    private TextView mAuthorNameView;
+    private TextView mAuthorBioView;
+    private boolean mDark;
     private boolean mUpdatingUi = false;
 
     // Hooked by SmoothOriginHook to return true when active in LSPosed
@@ -56,69 +69,107 @@ public class MainActivity extends Activity {
         mPrefs = openModulePrefs();
         mConfig.loadFromPrefs(mPrefs);
 
-        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+        mDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
 
-        int bgColor = dark ? Color.parseColor("#000000") : Color.parseColor("#F5F7FA");
-        int cardColor = dark ? Color.parseColor("#16181D") : Color.parseColor("#FFFFFF");
-        int textPrimary = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
-        int textSecondary = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
-        int accent = Color.parseColor("#0EA5E9");
-        int dividerColor = dark ? Color.parseColor("#262A33") : Color.parseColor("#E2E8F0");
+        int textPrimary = mDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+        int textSecondary = mDark ? Color.parseColor("#B0C4DE") : Color.parseColor("#475569");
+        int accent = mDark ? Color.parseColor("#38BDF8") : Color.parseColor("#0284C7");
+        int dividerColor = mDark ? 0x20FFFFFF : 0x1A0F172A;
 
+        // Clean edge-to-edge transparent system bars
         Window window = getWindow();
-        window.setStatusBarColor(bgColor);
-        window.setNavigationBarColor(bgColor);
-        if (!dark) {
-            View decor = window.getDecorView();
-            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        if (!mDark) {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         }
+        window.getDecorView().setSystemUiVisibility(flags);
+
+        // Ambient mesh gradient backdrop container
+        FrameLayout outer = new FrameLayout(this);
+        outer.setBackground(new LiquidGlassUi.AmbientMeshDrawable(mDark));
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(bgColor);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
         scroll.setFillViewport(true);
+        outer.addView(scroll, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        LinearLayout root = new LinearLayout(this);
+        final LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18), dp(22), dp(18), dp(28));
         scroll.addView(root);
 
-        // Header
+        // Proper Android 15/16 Edge-to-Edge WindowInsets so header never overlaps status bar
+        // and bottom buttons never clip under the gesture bar
+        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top = insets.getSystemWindowInsetTop();
+            int bottom = insets.getSystemWindowInsetBottom();
+            v.setPadding(0, top, 0, bottom);
+            return insets;
+        });
+
+        // === iOS Large Navigation Header ===
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout headerText = new LinearLayout(this);
+        headerText.setOrientation(LinearLayout.VERTICAL);
+
         TextView title = new TextView(this);
         title.setText("SmoothOrigin");
         title.setTextColor(textPrimary);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        root.addView(title);
+        headerText.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Tối ưu đóng mở & chuyển đổi ứng dụng mượt mà 120Hz cho OriginOS 6");
+        subtitle.setText("OriginOS 6 · 120Hz Liquid Motion");
         subtitle.setTextColor(textSecondary);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        subtitle.setPadding(0, dp(4), 0, dp(16));
-        root.addView(subtitle);
+        subtitle.setPadding(0, dp(2), 0, 0);
+        headerText.addView(subtitle);
+        headerRow.addView(headerText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Status pill
+        // Floating glass version badge
+        TextView verBadge = new TextView(this);
+        verBadge.setText("v1.1.0");
+        verBadge.setTextColor(accent);
+        verBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        verBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        verBadge.setPadding(dp(12), dp(6), dp(12), dp(6));
+        verBadge.setBackground(new LiquidGlassUi.GlassSurfaceDrawable(this, 14, mDark, 0, false));
+        headerRow.addView(verBadge);
+
+        LinearLayout.LayoutParams headerLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        headerLp.bottomMargin = dp(16);
+        root.addView(headerRow, headerLp);
+
+        // === Status Glass Pill ===
         boolean active = isModuleActive();
         TextView statusBanner = new TextView(this);
         statusBanner.setText(active
-                ? "● LSPosed đang hoạt động — Áp dụng tức thì không cần khởi động lại"
-                : "○ Chưa kích hoạt trong LSPosed — Hãy bật SmoothOrigin và tích chọn Trình khởi chạy hệ thống (com.bbk.launcher2)");
-        statusBanner.setTextColor(active ? Color.parseColor("#12B76A") : Color.parseColor("#F79009"));
+                ? "● LSPosed đang hoạt động · Áp dụng tức thì 120Hz"
+                : "○ Chưa kích hoạt trong LSPosed · Bật SmoothOrigin & tích com.bbk.launcher2");
+        statusBanner.setTextColor(active ? Color.parseColor("#34D399") : Color.parseColor("#FBBF24"));
         statusBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        statusBanner.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         statusBanner.setPadding(dp(16), dp(12), dp(16), dp(12));
-        statusBanner.setBackground(makeRoundedBg(
-                active ? (dark ? Color.parseColor("#0D261A") : Color.parseColor("#ECFDF3"))
-                       : (dark ? Color.parseColor("#2B1E0B") : Color.parseColor("#FFFAEB")),
-                dp(18)
-        ));
+        statusBanner.setBackground(new LiquidGlassUi.GlassSurfaceDrawable(this, 20, mDark,
+                active ? (mDark ? 0x2610B981 : 0xCCECFDF5) : (mDark ? 0x28F59E0B : 0xCCFFFBEB), false));
         LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bannerLp.bottomMargin = dp(14);
         root.addView(statusBanner, bannerLp);
 
-        // Card 1: Master switch
-        LinearLayout cardMaster = makeCard(cardColor);
+        // === Card 1: Master Switch (Liquid Glass) ===
+        LinearLayout cardMaster = makeGlassCard();
         LinearLayout masterRow = new LinearLayout(this);
         masterRow.setOrientation(LinearLayout.HORIZONTAL);
         masterRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -126,134 +177,242 @@ public class MainActivity extends Activity {
         LinearLayout masterTextCol = new LinearLayout(this);
         masterTextCol.setOrientation(LinearLayout.VERTICAL);
         TextView masterTitle = new TextView(this);
-        masterTitle.setText("Bật tối ưu mượt 120Hz");
+        masterTitle.setText("Tối ưu mượt 120Hz");
         masterTitle.setTextColor(textPrimary);
-        masterTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        masterTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
         masterTitle.setTypeface(Typeface.DEFAULT_BOLD);
         TextView masterDesc = new TextView(this);
-        masterDesc.setText("Đóng mở & chuyển app trơn tru, phản hồi tức thì, không khựng");
+        masterDesc.setText("Đóng mở & chuyển app trơn tru, phản hồi chạm tức thì");
         masterDesc.setTextColor(textSecondary);
         masterDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        masterDesc.setPadding(0, dp(2), dp(10), 0);
         masterTextCol.addView(masterTitle);
         masterTextCol.addView(masterDesc);
         masterRow.addView(masterTextCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        mMasterSwitch = new Switch(this);
+        mMasterSwitch = new LiquidGlassUi.IosGlassSwitch(this, mDark);
         masterRow.addView(mMasterSwitch);
         cardMaster.addView(masterRow);
         root.addView(cardMaster);
 
-        // Card 2: Fine-tuning sliders
-        LinearLayout cardTune = makeCard(cardColor);
+        // === Card 2: Physics Controls (Liquid Glass Sliders + Toggle) ===
+        LinearLayout cardTune = makeGlassCard();
         cardTune.addView(makeSectionTitle("TINH CHỈNH CHUYỂN ĐỘNG", accent));
 
-        // Speed slider (0.50 .. 1.80 -> 0..130)
         mSpeedValue = new TextView(this);
-        mSpeedBar = addSliderRow(cardTune, "Tốc độ chuyển động", "Chậm êm ← → Nhanh nhạy",
+        mSpeedBar = addSliderRow(cardTune, "Tốc độ hiệu ứng", "Chậm êm ← → Nhanh nhạy",
                 mSpeedValue, 130, textPrimary, textSecondary, accent);
         addDivider(cardTune, dividerColor);
 
-        // Bounce / damping offset (-0.10 .. +0.10 -> 0..20, inverted so right = softer)
         mBounceValue = new TextView(this);
         mBounceBar = addSliderRow(cardTune, "Độ êm lò xo", "Đằm chắc ← → Mềm nhẹ",
                 mBounceValue, 20, textPrimary, textSecondary, accent);
         addDivider(cardTune, dividerColor);
 
-        // Wallpaper zoom (1.00 .. 1.15 -> 0..15)
         mZoomValue = new TextView(this);
         mZoomBar = addSliderRow(cardTune, "Thu phóng hình nền", "1.00x (Tắt) → 1.15x",
                 mZoomValue, 15, textPrimary, textSecondary, accent);
         addDivider(cardTune, dividerColor);
 
-        // Fast-Settle switch
         LinearLayout fastRow = new LinearLayout(this);
         fastRow.setOrientation(LinearLayout.HORIZONTAL);
         fastRow.setGravity(Gravity.CENTER_VERTICAL);
-        fastRow.setPadding(0, dp(8), 0, dp(2));
+        fastRow.setPadding(0, dp(10), 0, dp(2));
         LinearLayout fastTextCol = new LinearLayout(this);
         fastTextCol.setOrientation(LinearLayout.VERTICAL);
         TextView fastTitle = new TextView(this);
         fastTitle.setText("Chuyển app nhanh không khựng");
         fastTitle.setTextColor(textPrimary);
         fastTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        fastTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         TextView fastDesc = new TextView(this);
         fastDesc.setText("Cắt đuôi trễ dưới 1px & đồng bộ Quick Switch / Đa nhiệm");
         fastDesc.setTextColor(textSecondary);
         fastDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        fastDesc.setPadding(0, dp(2), dp(10), 0);
         fastTextCol.addView(fastTitle);
         fastTextCol.addView(fastDesc);
         fastRow.addView(fastTextCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        mFastSettleSwitch = new Switch(this);
+        mFastSettleSwitch = new LiquidGlassUi.IosGlassSwitch(this, mDark);
         fastRow.addView(mFastSettleSwitch);
         cardTune.addView(fastRow);
         root.addView(cardTune);
 
-        // Card 3: Window Blur style
-        LinearLayout cardBlur = makeCard(cardColor);
+        // === Card 3: iOS Segmented Glass Picker for Window Blur ===
+        LinearLayout cardBlur = makeGlassCard();
         cardBlur.addView(makeSectionTitle("HIỆU ỨNG MỜ KHI CHUYỂN APP", accent));
-        mBlurGroup = new RadioGroup(this);
-        mBlurGroup.setOrientation(RadioGroup.VERTICAL);
-        addSimpleRadio(mBlurGroup, SmoothOriginConfig.BLUR_SUBTLE, "Nhẹ & mượt (Khuyên dùng)", textPrimary);
-        addSimpleRadio(mBlurGroup, SmoothOriginConfig.BLUR_OFF, "Tắt mờ hoàn toàn (Tối ưu mượt tối đa)", textPrimary);
-        addSimpleRadio(mBlurGroup, SmoothOriginConfig.BLUR_STOCK, "Giữ nguyên độ mờ gốc hệ thống", textPrimary);
-        cardBlur.addView(mBlurGroup);
+        mBlurSegment = new LiquidGlassUi.IosSegmentedControl(
+                this,
+                new String[]{"Tắt mờ", "Nhẹ & mượt", "Gốc hệ thống"},
+                mDark);
+        cardBlur.addView(mBlurSegment, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView blurHint = new TextView(this);
+        blurHint.setText("Khuyên dùng “Nhẹ & mượt” hoặc “Tắt mờ” để đạt độ mượt tối đa 120Hz");
+        blurHint.setTextColor(textSecondary);
+        blurHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        blurHint.setPadding(dp(2), dp(10), dp(2), 0);
+        cardBlur.addView(blurHint);
         root.addView(cardBlur);
 
-        // Card 4: Live physics readout + Debug switch
-        LinearLayout cardInfo = makeCard(cardColor);
+        // === Card 4: Live Physics Glass Stat Grid + Debug Toggle ===
+        LinearLayout cardInfo = makeGlassCard();
         cardInfo.addView(makeSectionTitle("THÔNG SỐ ĐANG CHẠY", accent));
-        mTelemetryView = new TextView(this);
-        mTelemetryView.setTextColor(textSecondary);
-        mTelemetryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        mTelemetryView.setTypeface(Typeface.MONOSPACE);
-        mTelemetryView.setLineSpacing(dp(3), 1f);
-        cardInfo.addView(mTelemetryView);
+
+        LinearLayout statRow1 = new LinearLayout(this);
+        statRow1.setOrientation(LinearLayout.HORIZONTAL);
+        mStatOpen = addStatTile(statRow1, "MỞ APP", textPrimary, textSecondary, true);
+        mStatClose = addStatTile(statRow1, "ĐÓNG APP", textPrimary, textSecondary, false);
+        cardInfo.addView(statRow1);
+
+        LinearLayout statRow2 = new LinearLayout(this);
+        statRow2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams sr2Lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sr2Lp.topMargin = dp(8);
+        mStatZoom = addStatTile(statRow2, "HÌNH NỀN & HOME", textPrimary, textSecondary, true);
+        mStatMode = addStatTile(statRow2, "TRẠNG THÁI", textPrimary, textSecondary, false);
+        cardInfo.addView(statRow2, sr2Lp);
 
         addDivider(cardInfo, dividerColor);
         LinearLayout debugRow = new LinearLayout(this);
         debugRow.setOrientation(LinearLayout.HORIZONTAL);
         debugRow.setGravity(Gravity.CENTER_VERTICAL);
-        debugRow.setPadding(0, dp(6), 0, 0);
+        debugRow.setPadding(0, dp(8), 0, 0);
         TextView debugLabel = new TextView(this);
         debugLabel.setText("Ghi log debug vào LSPosed");
         debugLabel.setTextColor(textPrimary);
-        debugLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        debugLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         debugRow.addView(debugLabel, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        mDebugSwitch = new Switch(this);
+        mDebugSwitch = new LiquidGlassUi.IosGlassSwitch(this, mDark);
         debugRow.addView(mDebugSwitch);
         cardInfo.addView(debugRow);
         root.addView(cardInfo);
 
-        // Action Buttons
+        // === Card 5: GitHub Author & Open Source (Real-Time Avatar!) ===
+        LinearLayout cardAuthor = makeGlassCard();
+        cardAuthor.addView(makeSectionTitle("TÁC GIẢ & MÃ NGUỒN", accent));
+
+        LinearLayout authorRow = new LinearLayout(this);
+        authorRow.setOrientation(LinearLayout.HORIZONTAL);
+        authorRow.setGravity(Gravity.CENTER_VERTICAL);
+        authorRow.setPadding(0, dp(2), 0, dp(10));
+        authorRow.setOnClickListener(v -> openUrl(GITHUB_PROFILE_URL));
+
+        mAvatarView = new ImageView(this);
+        mAvatarView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(dp(56), dp(56));
+        avLp.rightMargin = dp(14);
+        authorRow.addView(mAvatarView, avLp);
+
+        LinearLayout authorInfoCol = new LinearLayout(this);
+        authorInfoCol.setOrientation(LinearLayout.VERTICAL);
+
+        mAuthorNameView = new TextView(this);
+        mAuthorNameView.setText("Huy (@" + GITHUB_USER + ")");
+        mAuthorNameView.setTextColor(textPrimary);
+        mAuthorNameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        mAuthorNameView.setTypeface(Typeface.DEFAULT_BOLD);
+        authorInfoCol.addView(mAuthorNameView);
+
+        mAuthorBioView = new TextView(this);
+        mAuthorBioView.setText("Nhà phát triển SmoothOrigin · GitHub");
+        mAuthorBioView.setTextColor(textSecondary);
+        mAuthorBioView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        mAuthorBioView.setPadding(0, dp(2), 0, 0);
+        authorInfoCol.addView(mAuthorBioView);
+
+        authorRow.addView(authorInfoCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView ghArrow = new TextView(this);
+        ghArrow.setText("↗");
+        ghArrow.setTextColor(accent);
+        ghArrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        ghArrow.setTypeface(Typeface.DEFAULT_BOLD);
+        ghArrow.setPadding(dp(8), 0, dp(2), 0);
+        authorRow.addView(ghArrow);
+        cardAuthor.addView(authorRow);
+
+        addDivider(cardAuthor, dividerColor);
+
+        // Source code & Releases pill links
+        LinearLayout linkRow = new LinearLayout(this);
+        linkRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams linkRowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        linkRowLp.topMargin = dp(10);
+
+        TextView btnSource = makeGlassChip("Mã nguồn GitHub", textPrimary, accent);
+        btnSource.setOnClickListener(v -> openUrl(GITHUB_REPO_URL));
+        LinearLayout.LayoutParams srcLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        srcLp.rightMargin = dp(6);
+        linkRow.addView(btnSource, srcLp);
+
+        TextView btnReleases = makeGlassChip("Cập nhật mới nhất", textPrimary, accent);
+        btnReleases.setOnClickListener(v -> openUrl(GITHUB_RELEASES_URL));
+        LinearLayout.LayoutParams relLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        relLp.leftMargin = dp(6);
+        linkRow.addView(btnReleases, relLp);
+
+        cardAuthor.addView(linkRow, linkRowLp);
+        root.addView(cardAuthor);
+
+        // === Bottom Dual Liquid Glass Action Pills (Fixed: NEVER wraps or clips!) ===
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams btnRowLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        btnRowLp.topMargin = dp(4);
+        btnRowLp.topMargin = dp(6);
+        btnRowLp.bottomMargin = dp(8);
 
-        Button btnReset = new Button(this);
-        btnReset.setText("Khôi phục mặc định");
-        btnReset.setAllCaps(false);
+        TextView btnReset = new TextView(this);
+        btnReset.setText("Đặt mặc định");
+        btnReset.setSingleLine(true);
+        btnReset.setGravity(Gravity.CENTER);
         btnReset.setTextColor(textPrimary);
-        btnReset.setBackground(makeRoundedBg(cardColor, dp(22)));
-        LinearLayout.LayoutParams resetLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
-        resetLp.rightMargin = dp(8);
+        btnReset.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        btnReset.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnReset.setPadding(dp(14), dp(15), dp(14), dp(15));
+        btnReset.setBackground(new LiquidGlassUi.GlassSurfaceDrawable(this, 26, mDark, 0, false));
+        LinearLayout.LayoutParams resetLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        resetLp.rightMargin = dp(7);
         btnRow.addView(btnReset, resetLp);
 
-        Button btnApply = new Button(this);
+        TextView btnApply = new TextView(this);
         btnApply.setText("Áp dụng ngay");
-        btnApply.setAllCaps(false);
+        btnApply.setSingleLine(true);
+        btnApply.setGravity(Gravity.CENTER);
         btnApply.setTextColor(Color.WHITE);
-        btnApply.setTypeface(Typeface.DEFAULT_BOLD);
-        btnApply.setBackground(makeRoundedBg(accent, dp(22)));
-        LinearLayout.LayoutParams applyLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
-        applyLp.leftMargin = dp(8);
+        btnApply.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        btnApply.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        btnApply.setPadding(dp(14), dp(15), dp(14), dp(15));
+        btnApply.setBackground(new LiquidGlassUi.GlassSurfaceDrawable(this, 26, mDark, 0, true));
+        LinearLayout.LayoutParams applyLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        applyLp.leftMargin = dp(7);
         btnRow.addView(btnApply, applyLp);
+
         root.addView(btnRow, btnRowLp);
 
-        setContentView(scroll);
+        setContentView(outer);
         syncUiFromConfig();
         bindListeners(btnReset, btnApply);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Refresh real-time GitHub avatar & profile every time user returns to the app
+        LiquidGlassUi.loadRealtimeGithubProfile(
+                GITHUB_USER, mAvatarView, mAuthorNameView, mAuthorBioView, mDark);
+    }
+
+    private void openUrl(String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            startActivity(i);
+        } catch (Throwable t) {
+            Toast.makeText(this, url, Toast.LENGTH_SHORT).show();
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -267,13 +426,13 @@ public class MainActivity extends Activity {
 
     private void syncUiFromConfig() {
         mUpdatingUi = true;
-        mMasterSwitch.setChecked(mConfig.enabled);
-        mBlurGroup.check(2000 + mConfig.blurMode);
+        mMasterSwitch.setChecked(mConfig.enabled, false);
+        mBlurSegment.setSelectedIndex(mConfig.blurMode, false);
         mSpeedBar.setProgress(Math.round((mConfig.speedScale - 0.50f) * 100f));
         mBounceBar.setProgress(Math.round((0.10f - mConfig.bounceOffset) * 100f));
         mZoomBar.setProgress(Math.round((mConfig.wallpaperZoom - 1.00f) * 100f));
-        mFastSettleSwitch.setChecked(mConfig.fastSettle);
-        mDebugSwitch.setChecked(mConfig.debugLog);
+        mFastSettleSwitch.setChecked(mConfig.fastSettle, false);
+        mDebugSwitch.setChecked(mConfig.debugLog, false);
         updateLabels();
         mUpdatingUi = false;
     }
@@ -291,24 +450,17 @@ public class MainActivity extends Activity {
         mZoomValue.setText(String.format(Locale.US, "%.2fx", mConfig.wallpaperZoom));
 
         SmoothOriginConfig.Profile p = mConfig.getProfile();
-        mTelemetryView.setText(String.format(Locale.US,
-                "Trạng thái: %s (SmoothOrigin 120Hz)\n"
-                + "Mở app    : d=%.2f / k=%.0f  (w=%.0f, h=%.0f)\n"
-                + "Đóng app  : dX=%.2f dY=%.2f / kX=%.0f kY=%.0f\n"
-                + "Nền       : zoom %.2fx | Home %.0f%% | FastSettle %s",
-                mConfig.enabled ? "Đang bật" : "Đang tắt",
+        mStatOpen.setText(String.format(Locale.US, "d=%.2f · k=%.0f",
                 mConfig.adjustDamping(p.openDamping[0], false),
-                mConfig.adjustStiffness(p.openStiffness[0]),
-                mConfig.adjustStiffness(p.openStiffness[2]),
-                mConfig.adjustStiffness(p.openStiffness[3]),
+                mConfig.adjustStiffness(p.openStiffness[0])));
+        mStatClose.setText(String.format(Locale.US, "d=%.2f · k=%.0f",
                 mConfig.adjustDamping(p.closeDamping[0], false),
-                mConfig.adjustDamping(p.closeDamping[1], false),
-                mConfig.adjustStiffness(p.closeStiffness[0]),
-                mConfig.adjustStiffness(p.closeStiffness[1]),
-                mConfig.wallpaperZoom,
-                p.homeIconEndScale * 100f,
-                mConfig.fastSettle ? "Bật" : "Tắt"
-        ));
+                mConfig.adjustStiffness(p.closeStiffness[0])));
+        mStatZoom.setText(String.format(Locale.US, "%.2fx · Home %.0f%%",
+                mConfig.wallpaperZoom, p.homeIconEndScale * 100f));
+        mStatMode.setText(mConfig.enabled
+                ? (mConfig.fastSettle ? "120Hz · Fast-Settle" : "120Hz · Chuẩn")
+                : "Đang tắt");
     }
 
     private void saveAndBroadcast(boolean showToast) {
@@ -319,24 +471,21 @@ public class MainActivity extends Activity {
         sendBroadcast(intent);
         updateLabels();
         if (showToast) {
-            Toast.makeText(this, "Đã áp dụng SmoothOrigin! Hãy thử đóng mở và chuyển app.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Đã áp dụng SmoothOrigin!", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void bindListeners(Button btnReset, Button btnApply) {
+    private void bindListeners(View btnReset, View btnApply) {
         mMasterSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mUpdatingUi) return;
             mConfig.enabled = checked;
             saveAndBroadcast(false);
         });
 
-        mBlurGroup.setOnCheckedChangeListener((group, checkedId) -> {
+        mBlurSegment.setOnSegmentSelectedListener(index -> {
             if (mUpdatingUi) return;
-            int mode = checkedId - 2000;
-            if (mode >= 0 && mode <= 2) {
-                mConfig.blurMode = mode;
-                saveAndBroadcast(false);
-            }
+            mConfig.blurMode = index;
+            saveAndBroadcast(false);
         });
 
         mFastSettleSwitch.setOnCheckedChangeListener((v, checked) -> {
@@ -386,11 +535,11 @@ public class MainActivity extends Activity {
         btnApply.setOnClickListener(v -> saveAndBroadcast(true));
     }
 
-    private LinearLayout makeCard(int cardColor) {
+    private LinearLayout makeGlassCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(18), dp(16), dp(18), dp(16));
-        card.setBackground(makeRoundedBg(cardColor, dp(24)));
+        card.setBackground(new LiquidGlassUi.GlassSurfaceDrawable(this, 26, mDark, 0, false));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(14);
@@ -402,20 +551,53 @@ public class MainActivity extends Activity {
         TextView tv = new TextView(this);
         tv.setText(text);
         tv.setTextColor(accent);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setLetterSpacing(0.06f);
         tv.setPadding(0, 0, 0, dp(10));
         return tv;
     }
 
-    private void addSimpleRadio(RadioGroup group, int modeId, String label, int textPrimary) {
-        RadioButton rb = new RadioButton(this);
-        rb.setId(2000 + modeId);
-        rb.setText(label);
-        rb.setTextColor(textPrimary);
-        rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-        rb.setPadding(dp(8), dp(8), dp(4), dp(8));
-        group.addView(rb);
+    private TextView addStatTile(LinearLayout row, String label, int textPrimary, int textSecondary, boolean addRightGap) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(dp(12), dp(10), dp(12), dp(10));
+        tile.setBackground(new LiquidGlassUi.GlassSurfaceDrawable(this, 16, mDark,
+                mDark ? 0x16FFFFFF : 0x55FFFFFF, false));
+
+        TextView lbl = new TextView(this);
+        lbl.setText(label);
+        lbl.setTextColor(textSecondary);
+        lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        lbl.setTypeface(Typeface.DEFAULT_BOLD);
+        tile.addView(lbl);
+
+        TextView val = new TextView(this);
+        val.setTextColor(textPrimary);
+        val.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        val.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        val.setSingleLine(true);
+        val.setPadding(0, dp(3), 0, 0);
+        tile.addView(val);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        if (addRightGap) lp.rightMargin = dp(8);
+        row.addView(tile, lp);
+        return val;
+    }
+
+    private TextView makeGlassChip(String label, int textPrimary, int accent) {
+        TextView tv = new TextView(this);
+        tv.setText(label + " ↗");
+        tv.setSingleLine(true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setTextColor(textPrimary);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setPadding(dp(10), dp(11), dp(10), dp(11));
+        tv.setBackground(new LiquidGlassUi.GlassSurfaceDrawable(this, 16, mDark,
+                mDark ? 0x1EFFFFFF : 0x66FFFFFF, false));
+        return tv;
     }
 
     private SeekBar addSliderRow(LinearLayout parent, String title, String hint,
@@ -428,6 +610,7 @@ public class MainActivity extends Activity {
         tvTitle.setText(title);
         tvTitle.setTextColor(textPrimary);
         tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         top.addView(tvTitle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         valueView.setTextColor(accent);
@@ -440,12 +623,13 @@ public class MainActivity extends Activity {
         tvHint.setText(hint);
         tvHint.setTextColor(textSecondary);
         tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        tvHint.setPadding(0, 0, 0, dp(4));
+        tvHint.setPadding(0, 0, 0, dp(6));
         parent.addView(tvHint);
 
         SeekBar sb = new SeekBar(this);
         sb.setMax(max);
-        sb.setPadding(dp(4), dp(4), dp(4), dp(10));
+        LiquidGlassUi.styleIosSlider(sb, this, mDark);
+        sb.setPadding(dp(12), dp(6), dp(12), dp(10));
         parent.addView(sb);
         return sb;
     }
@@ -460,15 +644,7 @@ public class MainActivity extends Activity {
         parent.addView(v, lp);
     }
 
-    private GradientDrawable makeRoundedBg(int color, int radiusPx) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(radiusPx);
-        return d;
-    }
-
     private int dp(int value) {
-        return Math.round(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()));
+        return LiquidGlassUi.dp(this, value);
     }
 }

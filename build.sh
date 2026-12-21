@@ -37,6 +37,7 @@ javac -source 8 -target 8 -encoding UTF-8 \
   -d "$BUILD/classes" \
   "$ROOT/src/com/huyzxr/smoothorigin/SmoothOriginConfig.java" \
   "$ROOT/src/com/huyzxr/smoothorigin/SmoothOriginHook.java" \
+  "$ROOT/src/com/huyzxr/smoothorigin/LiquidGlassUi.java" \
   "$ROOT/src/com/huyzxr/smoothorigin/MainActivity.java"
 
 echo "[3/5] Converting bytecode to DEX with d8..."
@@ -114,7 +115,7 @@ if [[ ! -f "$BUILD/module.keystore" ]]; then
     -dname 'CN=SmoothOrigin, O=huyzxr, C=VN' >/dev/null 2>&1
 fi
 
-OUT_APK="$ROOT/SmoothOrigin-v1.0.0.apk"
+OUT_APK="$ROOT/SmoothOrigin-v1.1.0.apk"
 "$TOOLS/apksigner" sign \
   --ks "$BUILD/module.keystore" \
   --ks-pass pass:android \
