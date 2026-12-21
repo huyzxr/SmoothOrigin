@@ -11,6 +11,10 @@ public final class SmoothOriginConfig {
     public static final int BLUR_SUBTLE = 1;
     public static final int BLUR_STOCK = 2;
 
+    public static final int THEME_SYSTEM = 0;
+    public static final int THEME_LIGHT = 1;
+    public static final int THEME_DARK = 2;
+
     public static final String KEY_ENABLED = "enabled";
     public static final String KEY_SPEED = "speed_scale";       // 0.50f .. 1.80f
     public static final String KEY_BOUNCE = "bounce_offset";    // -0.10f .. +0.10f
@@ -18,6 +22,8 @@ public final class SmoothOriginConfig {
     public static final String KEY_BLUR_MODE = "blur_mode";     // 0=off, 1=subtle, 2=stock
     public static final String KEY_FAST_SETTLE = "fast_settle"; // smooth interruptible quick-switch
     public static final String KEY_DEBUG_LOG = "debug_log";
+    public static final String KEY_THEME = "ui_theme";          // 0=system, 1=light, 2=dark
+    public static final String KEY_LANG = "ui_lang";            // 0=auto, 1=vi, 2=en, 3=zh, 4=ru
 
     public boolean enabled = true;
     public float speedScale = 1.00f;
@@ -26,6 +32,8 @@ public final class SmoothOriginConfig {
     public int blurMode = BLUR_SUBTLE;
     public boolean fastSettle = true;
     public boolean debugLog = false;
+    public int uiTheme = THEME_SYSTEM;
+    public int uiLang = AppStrings.LANG_AUTO;
 
     public static final class Profile {
         // Open app: [centX, centY, width, heightCP, alpha, radius]
@@ -166,6 +174,8 @@ public final class SmoothOriginConfig {
         blurMode = prefs.getInt(KEY_BLUR_MODE, BLUR_SUBTLE);
         fastSettle = prefs.getBoolean(KEY_FAST_SETTLE, true);
         debugLog = prefs.getBoolean(KEY_DEBUG_LOG, false);
+        uiTheme = prefs.getInt(KEY_THEME, THEME_SYSTEM);
+        uiLang = prefs.getInt(KEY_LANG, AppStrings.LANG_AUTO);
     }
 
     public void saveToPrefs(SharedPreferences prefs) {
@@ -178,6 +188,8 @@ public final class SmoothOriginConfig {
                 .putInt(KEY_BLUR_MODE, blurMode)
                 .putBoolean(KEY_FAST_SETTLE, fastSettle)
                 .putBoolean(KEY_DEBUG_LOG, debugLog)
+                .putInt(KEY_THEME, uiTheme)
+                .putInt(KEY_LANG, uiLang)
                 .apply();
     }
 

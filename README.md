@@ -4,10 +4,10 @@
 
 <br/>
 
-[![Version](https://img.shields.io/badge/Version-1.1.0-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://github.com/huyzxr/SmoothOrigin/releases/latest)
+[![Version](https://img.shields.io/badge/Version-1.2.0-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://github.com/huyzxr/SmoothOrigin/releases/latest)
 [![Target](https://img.shields.io/badge/OriginOS%206-Android%2014--16-10B981?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
 [![Framework](https://img.shields.io/badge/LSPosed-API%2082%2B-6366F1?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
-[![UI](https://img.shields.io/badge/UI-iOS%20Liquid%20Glass-38BDF8?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
+[![Languages](https://img.shields.io/badge/Languages-VI%20%7C%20EN%20%7C%20%E4%B8%AD%E6%96%87%20%7C%20RU-F59E0B?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
 [![License](https://img.shields.io/badge/License-MIT-64748B?style=for-the-badge)](LICENSE)
 
 <h3>Tối ưu hóa vật lý đóng, mở & chuyển đổi ứng dụng mượt mà 120Hz, chống khựng cho OriginOS 6</h3>
@@ -29,7 +29,7 @@
 | **🔄 Đồng bộ Quick Switch & Đa nhiệm** | Tối ưu đồng thời cả SurfaceFlinger native (`_V_NRTransition`) lẫn Java `RectFSpringAnim` và `AnimationArgProvider` |
 | **🛡️ Vá lỗi kẹt 2000ms & Alpha** | Chặn lỗi treo watchdog `dyBlur` 2000ms và khóa damping `alpha >= 1.00` ngăn spam lỗi `invalid alpha` |
 | **🎛️ Tinh chỉnh tức thì (Live Reload)** | Thay đổi tốc độ, độ êm lò xo, thu phóng hình nền, độ mờ cửa sổ và áp dụng ngay không cần khởi động lại Launcher |
-| **🧊 Giao diện iOS Liquid Glass** | Nền lưới sáng khúc xạ, thẻ kính mờ viền sáng, thanh trượt & công tắc phong cách iOS, thẻ tác giả đồng bộ avatar GitHub thời gian thực |
+| **🌍 Đa ngôn ngữ & Sáng/Tối** | Giao diện tối giản gọn nhẹ, hỗ trợ **Tiếng Việt · English · 中文 · Русский**, chuyển **Sáng / Tối / Hệ thống** tức thì và đồng bộ avatar GitHub thời gian thực |
 | **🪶 Siêu nhẹ · Zero Disk I/O** | Không đọc ổ đĩa trên luồng vẽ 120Hz — toàn bộ cấu hình nằm sẵn trên RAM và cập nhật qua Broadcast |
 
 ---
@@ -64,7 +64,7 @@ flowchart LR
 > [!IMPORTANT]
 > Yêu cầu máy **vivo / iQOO chạy OriginOS 6** (Android 14–16) đã root và cài **LSPosed** (Zygisk / ZygiskSU).
 
-1. Tải tệp **`SmoothOrigin-v1.1.0.apk`** tại trang [**Releases**](https://github.com/huyzxr/SmoothOrigin/releases/latest) và cài đặt như ứng dụng bình thường.
+1. Tải tệp **`SmoothOrigin-v1.2.0.apk`** tại trang [**Releases**](https://github.com/huyzxr/SmoothOrigin/releases/latest) và cài đặt như ứng dụng bình thường.
 2. Mở **LSPosed Manager** → chọn mục **Mô-đun** → bật **SmoothOrigin**.
 3. Trong danh sách phạm vi (Scope), tích chọn **Trình khởi chạy hệ thống** (`com.bbk.launcher2`).
 4. Buộc dừng `com.bbk.launcher2` (hoặc khởi động lại máy).
@@ -90,7 +90,7 @@ mkdir -p lib
 bash build.sh
 ```
 
-File đầu ra đã ký v3 và căn chỉnh 4-byte (`resources.arsc` chuẩn Android 11–16) sẽ nằm tại `SmoothOrigin-v1.1.0.apk`.
+File đầu ra đã ký v3 và căn chỉnh 4-byte (`resources.arsc` chuẩn Android 11–16) sẽ nằm tại `SmoothOrigin-v1.2.0.apk`.
 
 ---
 
