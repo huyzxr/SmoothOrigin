@@ -4,9 +4,9 @@
 
 <br/>
 
-[![Version](https://img.shields.io/badge/Version-1.5.1-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://github.com/huyzxr/SmoothOrigin/releases/latest)
+[![Version](https://img.shields.io/badge/Version-2.0.0-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://github.com/huyzxr/SmoothOrigin/releases/latest)
 [![Target](https://img.shields.io/badge/OriginOS%206-Android%2014--16-10B981?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
-[![Framework](https://img.shields.io/badge/LSPosed-API%2082%2B-6366F1?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
+[![Framework](https://img.shields.io/badge/libxposed-API%20102-6366F1?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
 [![Languages](https://img.shields.io/badge/Languages-VI%20%7C%20EN%20%7C%20%E4%B8%AD%E6%96%87%20%7C%20RU-F59E0B?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
 [![License](https://img.shields.io/badge/License-MIT-64748B?style=for-the-badge)](LICENSE)
 
@@ -20,10 +20,11 @@
 
 ## ✨ Tính năng nổi bật
 
-**SmoothOrigin** là module LSPosed siêu nhẹ (~45 KB, không quảng cáo, không chạy nền) can thiệp trực tiếp vào động cơ lò xo SurfaceFlinger 120Hz của `com.bbk.launcher2` trên **OriginOS 6** (vivo / iQOO), giúp mọi thao tác đóng mở và chuyển app nhanh trở nên trơn tru, liền mạch và phản hồi tức thì.
+**SmoothOrigin v2.0.0** là module **libxposed API 102** siêu nhẹ (~60 KB, không quảng cáo, không chạy nền, **không còn cảnh báo `legacy` trên LSPosed đời mới**) can thiệp trực tiếp vào động cơ lò xo SurfaceFlinger 120Hz của `com.bbk.launcher2` trên **OriginOS 6** (vivo / iQOO), giúp mọi thao tác đóng mở và chuyển app nhanh trở nên trơn tru, liền mạch và phản hồi tức thì.
 
 | Tính năng | Mô tả chi tiết |
 | :--- | :--- |
+| **🆕 Chuẩn mới libxposed API 102** | Nâng cấp hoàn toàn sang `io.github.libxposed:api:102` + `RemotePreferences` + `XposedService` — hiển thị nhãn **`API 102`** và xóa sạch cảnh báo vàng `legacy` trong LSPosed |
 | **⚡ Lò xo 120Hz cận tới hạn** | Tinh chỉnh damping (`0.90–0.96`) và stiffness (`330–460`) giúp cửa sổ app lướt mượt không rung lắc, không overshoot |
 | **🚀 Mở app êm & Boost VPerf** | Lướt mở êm ái với `alphaDelay = 0 ms` (không giữ icon thừa) kết hợp kích xung sớm `QuickstepVPerfProxy.boostAsync(550)` (cooldown 850ms) giảm trễ Cold Start |
 | **🔥 Fast-Settle & Chống rớt 60/90Hz** | Cắt đuôi trễ dưới 1px, giảm `DeferFrameCount` từ `3 → 1` frame, chặn hạ tần số quét xuống 60/90Hz khi vuốt đa nhiệm |
@@ -48,7 +49,7 @@ flowchart LR
     H1 & H2 & H3 & H4 --> SF["OriginOS 6 SurfaceFlinger<br/>Silky 120Hz Output"]
 ```
 
-### Thông số vật lý mặc định (v1.5.1)
+### Thông số vật lý mặc định (v2.0.0 · API 102)
 
 | Thành phần | Damping Ratio (`d`) | Stiffness (`k`) | Ghi chú |
 | :--- | :---: | :---: | :--- |
@@ -64,9 +65,9 @@ flowchart LR
 ## ⚙️ Hướng dẫn cài đặt
 
 > [!IMPORTANT]
-> Yêu cầu máy **vivo / iQOO chạy OriginOS 6** (Android 14–16) đã root và cài **LSPosed** (Zygisk / ZygiskSU).
+> Yêu cầu máy **vivo / iQOO chạy OriginOS 6** (Android 14–16) đã root và cài **LSPosed hỗ trợ libxposed API 101/102** (Zygisk / ZygiskSU).
 
-1. Tải tệp **`SmoothOrigin-v1.5.1.apk`** tại trang [**Releases**](https://github.com/huyzxr/SmoothOrigin/releases/latest) và cài đặt như ứng dụng bình thường.
+1. Tải tệp **`SmoothOrigin-v2.0.0.apk`** tại trang [**Releases**](https://github.com/huyzxr/SmoothOrigin/releases/latest) và cài đặt như ứng dụng bình thường.
 2. Mở **LSPosed Manager** → chọn mục **Mô-đun** → bật **SmoothOrigin**.
 3. Trong danh sách phạm vi (Scope), tích chọn **Trình khởi chạy hệ thống** (`com.bbk.launcher2`).
 4. Buộc dừng `com.bbk.launcher2` (hoặc khởi động lại máy).
@@ -81,18 +82,15 @@ flowchart LR
 
 ## 🛠️ Tự biên dịch từ mã nguồn (Build from Source)
 
-Dự án không phụ thuộc Gradle nặng nề — biên dịch trực tiếp bằng `aapt2`, `javac`, `d8` và `apksigner` trong chưa đầy 5 giây:
+Dự án không phụ thuộc Gradle nặng nề — biên dịch trực tiếp bằng `aapt2`, `javac` (Java 17), `d8` và `apksigner` trong chưa đầy 5 giây (tự động tải `libxposed:api/service/interface:102.0.0` từ Maven Central):
 
 ```bash
 git clone https://github.com/huyzxr/SmoothOrigin.git
 cd SmoothOrigin
-# Đặt xposed-api-82.jar vào thư mục lib/
-mkdir -p lib
-# Chạy script build
 bash build.sh
 ```
 
-File đầu ra đã ký v3 và căn chỉnh 4-byte (`resources.arsc` chuẩn Android 11–16) sẽ nằm tại `SmoothOrigin-v1.5.1.apk`.
+File đầu ra đã ký v3 và căn chỉnh 4-byte (`resources.arsc` chuẩn Android 11–16) sẽ nằm tại `SmoothOrigin-v2.0.0.apk`.
 
 ---
 

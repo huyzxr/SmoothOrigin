@@ -37,9 +37,13 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Locale;
+
+import io.github.libxposed.service.XposedService;
+import io.github.libxposed.service.XposedServiceHelper;
 
 public class MainActivity extends Activity {
     private static final String GITHUB_USER = "huyzxr";
@@ -47,8 +51,13 @@ public class MainActivity extends Activity {
     private static final String GITHUB_REPO_URL = "https://github.com/huyzxr/SmoothOrigin";
     private static final String GITHUB_RELEASES_URL = "https://github.com/huyzxr/SmoothOrigin/releases/latest";
 
+    private static volatile XposedService sXposedService = null;
+    private static volatile boolean sServiceListenerRegistered = false;
+    private static volatile WeakReference<MainActivity> sActiveActivity = new WeakReference<>(null);
+
     private final SmoothOriginConfig mConfig = new SmoothOriginConfig();
-    private SharedPreferences mPrefs;
+    private SharedPreferences mLocalPrefs;
+    private SharedPreferences mRemotePrefs;
     private AppStrings mStr;
     private boolean mDark;
     private boolean mUpdatingUi = false;
@@ -83,9 +92,36 @@ public class MainActivity extends Activity {
     private int mAccent;
     private int mDividerColor;
 
-    // Hooked by SmoothOriginHook to return true when active in LSPosed
     public static boolean isModuleActive() {
-        return false;
+        return sXposedService != null;
+    }
+
+    private static synchronized void ensureXposedServiceListener() {
+        if (sServiceListenerRegistered) return;
+        sServiceListenerRegistered = true;
+        try {
+            XposedServiceHelper.registerListener(new XposedServiceHelper.OnServiceListener() {
+                @Override
+                public void onServiceBind(XposedService service) {
+                    sXposedService = service;
+                    MainActivity act = sActiveActivity.get();
+                    if (act != null && !act.isFinishing()) {
+                        act.runOnUiThread(() -> act.onXposedServiceConnected(service));
+                    }
+                }
+
+                @Override
+                public void onServiceDied(XposedService service) {
+                    if (sXposedService == service) {
+                        sXposedService = null;
+                    }
+                    MainActivity act = sActiveActivity.get();
+                    if (act != null && !act.isFinishing()) {
+                        act.runOnUiThread(act::onXposedServiceDisconnected);
+                    }
+                }
+            });
+        } catch (Throwable ignored) {}
     }
 
     @Override
@@ -93,14 +129,50 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        mPrefs = openModulePrefs();
-        mConfig.loadFromPrefs(mPrefs);
+        sActiveActivity = new WeakReference<>(this);
+        ensureXposedServiceListener();
+
+        mLocalPrefs = getSharedPreferences(SmoothOriginConfig.PREFS_NAME, Context.MODE_PRIVATE);
+        mConfig.loadFromPrefs(mLocalPrefs);
+
+        if (sXposedService != null) {
+            attachRemotePrefs(sXposedService);
+        }
         buildUi();
+    }
+
+    private void attachRemotePrefs(XposedService service) {
+        try {
+            SharedPreferences rp = service.getRemotePreferences(SmoothOriginConfig.PREFS_NAME);
+            mRemotePrefs = rp;
+            if (rp.getAll().isEmpty()) {
+                // First-time migration from local prefs to modern libxposed RemotePreferences
+                mConfig.saveToPrefs(rp);
+            } else {
+                mConfig.loadFromPrefs(rp);
+                mConfig.saveToPrefs(mLocalPrefs);
+            }
+        } catch (Throwable ignored) {
+            mRemotePrefs = null;
+        }
+    }
+
+    private void onXposedServiceConnected(XposedService service) {
+        attachRemotePrefs(service);
+        buildUi();
+        loadRealtimeGithubProfile(GITHUB_USER);
+    }
+
+    private void onXposedServiceDisconnected() {
+        mRemotePrefs = null;
+        buildUi();
+        loadRealtimeGithubProfile(GITHUB_USER);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        sActiveActivity = new WeakReference<>(this);
         // Refresh live GitHub avatar & profile on every open/resume (no stale cache)
         loadRealtimeGithubProfile(GITHUB_USER);
     }
@@ -174,7 +246,7 @@ public class MainActivity extends Activity {
         headerRow.addView(headerCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView verPill = new TextView(this);
-        verPill.setText("v1.5.1");
+        verPill.setText("v2.0.0");
         verPill.setTextColor(mAccent);
         verPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         verPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -190,7 +262,13 @@ public class MainActivity extends Activity {
         // === Status Banner ===
         boolean active = isModuleActive();
         TextView statusBanner = new TextView(this);
-        statusBanner.setText(active ? mStr.statusActive : mStr.statusInactive);
+        String activeText = mStr.statusActive;
+        if (active && sXposedService != null) {
+            try {
+                activeText = mStr.statusActive + " (API " + sXposedService.getApiVersion() + ")";
+            } catch (Throwable ignored) {}
+        }
+        statusBanner.setText(active ? activeText : mStr.statusInactive);
         statusBanner.setTextColor(active
                 ? (mDark ? Color.parseColor("#34D399") : Color.parseColor("#047857"))
                 : (mDark ? Color.parseColor("#FBBF24") : Color.parseColor("#B45309")));
@@ -252,7 +330,7 @@ public class MainActivity extends Activity {
                 idx -> {
                     if (mConfig.uiTheme == idx) return;
                     mConfig.uiTheme = idx;
-                    mConfig.saveToPrefs(mPrefs);
+                    saveAllPrefs();
                     buildUi();
                     loadRealtimeGithubProfile(GITHUB_USER);
                 });
@@ -273,7 +351,7 @@ public class MainActivity extends Activity {
                 idx -> {
                     if (mConfig.uiLang == idx) return;
                     mConfig.uiLang = idx;
-                    mConfig.saveToPrefs(mPrefs);
+                    saveAllPrefs();
                     buildUi();
                     loadRealtimeGithubProfile(GITHUB_USER);
                 });
@@ -522,12 +600,14 @@ public class MainActivity extends Activity {
     }
 
     private void forceStopLauncher() {
-        mConfig.saveToPrefs(mPrefs);
+        saveAllPrefs();
         Toast.makeText(this, mStr.toastRestarting, Toast.LENGTH_SHORT).show();
         final Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             boolean ok = false;
             try {
+                // Ensure async RemotePreferences IPC commit finishes before restarting Launcher
+                Thread.sleep(150);
                 Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "am force-stop com.bbk.launcher2"});
                 ok = (p.waitFor() == 0);
             } catch (Throwable ignored) {
@@ -623,8 +703,17 @@ public class MainActivity extends Activity {
                 : mStr.stateOff);
     }
 
+    private void saveAllPrefs() {
+        mConfig.saveToPrefs(mLocalPrefs);
+        if (mRemotePrefs != null) {
+            try {
+                mConfig.saveToPrefs(mRemotePrefs);
+            } catch (Throwable ignored) {}
+        }
+    }
+
     private void saveAndBroadcast(boolean showToast) {
-        mConfig.saveToPrefs(mPrefs);
+        saveAllPrefs();
         Intent intent = new Intent(SmoothOriginConfig.ACTION_RELOAD);
         intent.setPackage("com.bbk.launcher2");
         mConfig.writeToIntent(intent);
@@ -825,15 +914,6 @@ public class MainActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Throwable t) {
             Toast.makeText(this, url, Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    @SuppressWarnings("deprecation")
-    private SharedPreferences openModulePrefs() {
-        try {
-            return getSharedPreferences(SmoothOriginConfig.PREFS_NAME, Context.MODE_WORLD_READABLE);
-        } catch (SecurityException e) {
-            return getSharedPreferences(SmoothOriginConfig.PREFS_NAME, Context.MODE_PRIVATE);
         }
     }
 

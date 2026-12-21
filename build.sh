@@ -6,20 +6,31 @@ SDK="${ANDROID_SDK_ROOT:-/opt/antigem/android-sdk}"
 ANDROID_RES_JAR="$SDK/platforms/android-28/android.jar"
 ANDROID_COMPILE_JAR="$SDK/platforms/android-36/android.jar"
 TOOLS="$SDK/build-tools/36.0.0"
-XPOSED_JAR="$ROOT/lib/xposed-api-82.jar"
+LIB_DIR="$ROOT/lib"
 BUILD="$ROOT/build"
 
-mkdir -p "$BUILD/classes" "$BUILD/dex" "$BUILD/res_compiled" "$ROOT/lib"
+LIBXPOSED_VER="102.0.0"
+API_JAR="$LIB_DIR/libxposed-api-102.jar"
+SERVICE_JAR="$LIB_DIR/libxposed-service-102.jar"
+INTERFACE_JAR="$LIB_DIR/libxposed-interface-102.jar"
+
+mkdir -p "$BUILD/classes" "$BUILD/dex" "$BUILD/res_compiled" "$LIB_DIR"
 rm -rf "$BUILD/classes"/* "$BUILD/dex"/* "$BUILD/res_compiled"/* "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
 
-if [[ ! -f "$XPOSED_JAR" ]]; then
-  if [[ -f "/home/huyzxr/OneUI-Anim-Port/lib/xposed-api-82.jar" ]]; then
-    cp "/home/huyzxr/OneUI-Anim-Port/lib/xposed-api-82.jar" "$XPOSED_JAR"
-  else
-    echo "ERROR: Missing $XPOSED_JAR (download rovo89 xposed-api-82.jar into lib/)" >&2
-    exit 1
+fetch_aar_jar() {
+  local artifact="$1"
+  local out_jar="$2"
+  if [[ ! -f "$out_jar" ]]; then
+    echo "Downloading io.github.libxposed:${artifact}:${LIBXPOSED_VER}..."
+    local tmp_aar="$LIB_DIR/${artifact}-${LIBXPOSED_VER}.aar"
+    curl -fsSL -o "$tmp_aar" "https://repo1.maven.org/maven2/io/github/libxposed/${artifact}/${LIBXPOSED_VER}/${artifact}-${LIBXPOSED_VER}.aar"
+    unzip -o -p "$tmp_aar" classes.jar > "$out_jar"
   fi
-fi
+}
+
+fetch_aar_jar "api" "$API_JAR"
+fetch_aar_jar "service" "$SERVICE_JAR"
+fetch_aar_jar "interface" "$INTERFACE_JAR"
 
 echo "[1/5] Compiling resources with aapt2..."
 /usr/bin/aapt2 compile --dir "$ROOT/res" -o "$BUILD/res_compiled/res.zip"
@@ -27,37 +38,39 @@ echo "[1/5] Compiling resources with aapt2..."
   -o "$BUILD/unsigned.apk" \
   -I "$ANDROID_RES_JAR" \
   --manifest "$ROOT/AndroidManifest.xml" \
-  -A "$ROOT/assets" \
   "$BUILD/res_compiled/res.zip" \
   --auto-add-overlay
 
-echo "[2/5] Compiling Java sources..."
-javac -source 8 -target 8 -encoding UTF-8 \
-  -classpath "$ANDROID_COMPILE_JAR:$XPOSED_JAR" \
+echo "[2/5] Compiling Java 17 sources (libxposed API 102)..."
+javac -source 17 -target 17 -encoding UTF-8 \
+  -classpath "$ANDROID_COMPILE_JAR:$API_JAR:$SERVICE_JAR:$INTERFACE_JAR" \
   -d "$BUILD/classes" \
   "$ROOT/src/com/huyzxr/smoothorigin/AppStrings.java" \
   "$ROOT/src/com/huyzxr/smoothorigin/SmoothOriginConfig.java" \
   "$ROOT/src/com/huyzxr/smoothorigin/SmoothOriginHook.java" \
   "$ROOT/src/com/huyzxr/smoothorigin/MainActivity.java"
 
-echo "[3/5] Converting bytecode to DEX with d8..."
+echo "[3/5] Converting bytecode + libxposed:service to DEX with d8..."
 CLASS_FILES=()
 while IFS= read -r -d '' f; do
   CLASS_FILES+=("$f")
 done < <(find "$BUILD/classes" -name '*.class' -print0)
 
+# Note: libxposed:api is compileOnly (provided by LSPosed); service + interface are bundled
 "$TOOLS/d8" \
   --min-api 28 \
   --lib "$ANDROID_COMPILE_JAR" \
-  --classpath "$XPOSED_JAR" \
+  --classpath "$API_JAR" \
   --output "$BUILD/dex" \
-  "${CLASS_FILES[@]}"
+  "${CLASS_FILES[@]}" \
+  "$SERVICE_JAR" \
+  "$INTERFACE_JAR"
 
-echo "[4/5] Packaging & 4-byte aligning APK (Android 11+ resources.arsc compliant)..."
-python3 - "$BUILD/unsigned.apk" "$BUILD/dex/classes.dex" "$BUILD/aligned.apk" <<'PY'
-import sys, zipfile, struct, zlib
+echo "[4/5] Packaging META-INF/xposed/* & 4-byte aligning APK..."
+python3 - "$BUILD/unsigned.apk" "$BUILD/dex/classes.dex" "$ROOT/resources" "$BUILD/aligned.apk" <<'PY'
+import os, sys, zipfile, struct, zlib
 
-src_apk, dex_path, dst_apk = sys.argv[1], sys.argv[2], sys.argv[3]
+src_apk, dex_path, res_root, dst_apk = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 entries = []
 with zipfile.ZipFile(src_apk, 'r') as zin:
     for info in zin.infolist():
@@ -67,6 +80,13 @@ with zipfile.ZipFile(src_apk, 'r') as zin:
 
 with open(dex_path, 'rb') as f:
     entries.append(("classes.dex", f.read(), zipfile.ZIP_DEFLATED))
+
+for dirpath, _, filenames in os.walk(res_root):
+    for fn in sorted(filenames):
+        full = os.path.join(dirpath, fn)
+        rel = os.path.relpath(full, res_root).replace(os.sep, "/")
+        with open(full, 'rb') as f:
+            entries.append((rel, f.read(), zipfile.ZIP_DEFLATED))
 
 cd_records = []
 with open(dst_apk, 'wb') as out:
@@ -115,7 +135,7 @@ if [[ ! -f "$BUILD/module.keystore" ]]; then
     -dname 'CN=SmoothOrigin, O=huyzxr, C=VN' >/dev/null 2>&1
 fi
 
-OUT_APK="$ROOT/SmoothOrigin-v1.5.1.apk"
+OUT_APK="$ROOT/SmoothOrigin-v2.0.0.apk"
 "$TOOLS/apksigner" sign \
   --ks "$BUILD/module.keystore" \
   --ks-pass pass:android \

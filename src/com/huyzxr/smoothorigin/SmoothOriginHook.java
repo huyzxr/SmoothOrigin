@@ -5,80 +5,129 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.graphics.RectF;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Parcel;
+import android.util.Log;
+import android.view.SurfaceControl;
+import android.view.Window;
 import android.view.animation.PathInterpolator;
 
-import de.robv.android.xposed.IXposedHookLoadPackage;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XC_MethodReplacement;
-import de.robv.android.xposed.XSharedPreferences;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-public final class SmoothOriginHook implements IXposedHookLoadPackage {
+import io.github.libxposed.api.XposedModule;
+
+/**
+ * SmoothOrigin — Modern libxposed API 102 module for OriginOS 6 (com.bbk.launcher2).
+ */
+public final class SmoothOriginHook extends XposedModule {
     private static final String TAG = "SmoothOrigin";
-    private static final String MODULE_PKG = "com.huyzxr.smoothorigin";
     private static final String LAUNCHER_PKG = "com.bbk.launcher2";
 
-    private static volatile XSharedPreferences sPrefs;
     private static final SmoothOriginConfig sConfig = new SmoothOriginConfig();
-    private static volatile boolean sReceiverRegistered = false;
+    private static final AtomicBoolean sHooksInstalled = new AtomicBoolean(false);
+    private static final AtomicBoolean sReceiverRegistered = new AtomicBoolean(false);
+    private static final ConcurrentHashMap<String, Field> sFieldCache = new ConcurrentHashMap<>();
+
+    // Keep strong references because RemotePreferences stores listeners in a WeakHashMap
+    private static volatile SharedPreferences sRemotePrefs = null;
+    private static volatile SharedPreferences.OnSharedPreferenceChangeListener sPrefListener = null;
+
     private static volatile long sLastTransitionMs = 0L;
     private static volatile long sLastVPerfBoostMs = 0L;
     private static volatile Object sVPerfProxyInstance = null;
-    private static volatile java.lang.reflect.Method sVPerfBoostAsync = null;
+    private static volatile Method sVPerfBoostAsync = null;
 
     // Silky ease-out interpolator for alpha/fade blending
     private static final PathInterpolator SMOOTH_ALPHA_INTERPOLATOR =
             new PathInterpolator(0.20f, 0.0f, 0.0f, 1.0f);
 
-    @Override
-    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
-        if (MODULE_PKG.equals(lpparam.packageName)) {
-            hookSelf(lpparam);
-            return;
-        }
-        if (!LAUNCHER_PKG.equals(lpparam.packageName)) {
-            return;
-        }
-
-        initPrefs();
-        XposedBridge.log(TAG + ": Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v1.5.1)");
-
-        hookApplicationForLiveReload(lpparam);
-        hookParamProvider(lpparam);
-        hookSurfaceFlingerTransitions(lpparam);
-        hookRectFSpringAnim(lpparam);
-        hookAnimationArgProvider(lpparam);
-        hookDragLayerScale(lpparam);
-        hookRefreshRateNoDowngrade(lpparam);
-        hookDeferFrameCount(lpparam);
-        hookMotionBlurAndGpuRelief(lpparam);
-        initVPerfLaunchBooster(lpparam.classLoader);
+    public SmoothOriginHook() {
     }
 
-    private static void initVPerfLaunchBooster(ClassLoader cl) {
+    @Override
+    public void onPackageReady(PackageReadyParam param) {
+        if (!LAUNCHER_PKG.equals(param.getPackageName())) {
+            return;
+        }
+        if (!sHooksInstalled.compareAndSet(false, true)) {
+            return;
+        }
+
+        final ClassLoader cl = param.getClassLoader();
+        initRemotePrefs(cl);
+        logI("Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v2.0.0 · libxposed API " + getApiVersion() + ")");
+
+        hookApplicationForLiveReload(cl);
+        hookParamProvider(cl);
+        hookSurfaceFlingerTransitions(cl);
+        hookRectFSpringAnim(cl);
+        hookAnimationArgProvider(cl);
+        hookDragLayerScale(cl);
+        hookRefreshRateNoDowngrade(cl);
+        hookDeferFrameCount(cl);
+        hookMotionBlurAndGpuRelief(cl);
+        initVPerfLaunchBooster(cl);
+    }
+
+    private void logI(String msg) {
         try {
-            Class<?> proxyCls = XposedHelpers.findClass("com.android.quickstep.perf.QuickstepVPerfProxy", cl);
-            java.lang.reflect.Method getInst = proxyCls.getDeclaredMethod("getInstance");
-            getInst.setAccessible(true);
+            log(Log.INFO, TAG, msg);
+        } catch (Throwable ignored) {}
+    }
+
+    private void logW(String msg, Throwable t) {
+        try {
+            log(Log.WARN, TAG, msg, t);
+        } catch (Throwable ignored) {}
+    }
+
+    private void initRemotePrefs(final ClassLoader cl) {
+        try {
+            SharedPreferences rp = getRemotePreferences(SmoothOriginConfig.PREFS_NAME);
+            sRemotePrefs = rp;
+            sConfig.loadFromPrefs(rp);
+            SharedPreferences.OnSharedPreferenceChangeListener listener = (prefs, key) -> {
+                sConfig.loadFromPrefs(prefs);
+                refreshLauncherParamCache(cl);
+            };
+            sPrefListener = listener;
+            rp.registerOnSharedPreferenceChangeListener(listener);
+            logI("Connected RemotePreferences (" + SmoothOriginConfig.PREFS_NAME + ")");
+        } catch (Throwable t) {
+            logW("initRemotePrefs note", t);
+        }
+    }
+
+    // Zero disk I/O on the 120Hz animation hot path; live updates arrive via RemotePreferences & Broadcast
+    private static SmoothOriginConfig getConfig() {
+        return sConfig;
+    }
+
+    private void initVPerfLaunchBooster(ClassLoader cl) {
+        try {
+            Class<?> proxyCls = findClass(cl, "com.android.quickstep.perf.QuickstepVPerfProxy");
+            Method getInst = findMethod(proxyCls, "getInstance");
             Object inst = getInst.invoke(null);
-            java.lang.reflect.Method boostM = proxyCls.getDeclaredMethod("boostAsync", int.class);
-            boostM.setAccessible(true);
+            Method boostM = findMethod(proxyCls, "boostAsync", int.class);
             sVPerfProxyInstance = inst;
             sVPerfBoostAsync = boostM;
-            XposedBridge.log(TAG + ": Wired QuickstepVPerfProxy.boostAsync() (Early App-Launch Boost)");
+            logI("Wired QuickstepVPerfProxy.boostAsync() (Early App-Launch Boost)");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": initVPerfLaunchBooster note: " + t);
+            logW("initVPerfLaunchBooster note", t);
         }
     }
 
     private static void triggerEarlyLaunchBoostIfAllowed(SmoothOriginConfig cfg) {
         if (!cfg.enabled || !cfg.softOpen) return;
         Object inst = sVPerfProxyInstance;
-        java.lang.reflect.Method m = sVPerfBoostAsync;
+        Method m = sVPerfBoostAsync;
         if (inst == null || m == null) return;
         long now = android.os.SystemClock.uptimeMillis();
         // Cooldown >= 850ms prevents stacking boosts or causing heat buildup
@@ -89,149 +138,99 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
         } catch (Throwable ignored) {}
     }
 
-    private void hookSelf(XC_LoadPackage.LoadPackageParam lpparam) {
+    private void hookApplicationForLiveReload(final ClassLoader cl) {
         try {
-            XposedHelpers.findAndHookMethod(
-                    MODULE_PKG + ".MainActivity",
-                    lpparam.classLoader,
-                    "isModuleActive",
-                    XC_MethodReplacement.returnConstant(Boolean.TRUE)
-            );
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": self-hook error: " + t);
-        }
-    }
-
-    private static void initPrefs() {
-        try {
-            XSharedPreferences prefs = new XSharedPreferences(MODULE_PKG, SmoothOriginConfig.PREFS_NAME);
-            prefs.makeWorldReadable();
-            sPrefs = prefs;
-            sConfig.loadFromPrefs(prefs);
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": initPrefs error: " + t);
-        }
-    }
-
-    // Zero disk I/O on the 120Hz animation hot path; live updates arrive via BroadcastReceiver
-    private static SmoothOriginConfig getConfig() {
-        return sConfig;
-    }
-
-    private void hookApplicationForLiveReload(final XC_LoadPackage.LoadPackageParam lpparam) {
-        try {
-            XposedHelpers.findAndHookMethod(
-                    Application.class,
-                    "onCreate",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            if (sReceiverRegistered) return;
-                            sReceiverRegistered = true;
-                            try {
-                                Application app = (Application) param.thisObject;
-                                BroadcastReceiver receiver = new BroadcastReceiver() {
-                                    @Override
-                                    public void onReceive(Context context, Intent intent) {
-                                        if (intent == null || !SmoothOriginConfig.ACTION_RELOAD.equals(intent.getAction())) {
-                                            return;
-                                        }
-                                        sConfig.readFromIntent(intent);
-                                        if (sConfig.debugLog) {
-                                            XposedBridge.log(TAG + ": Live reload: enabled=" + sConfig.enabled
-                                                    + " speed=" + sConfig.speedScale
-                                                    + " bounce=" + sConfig.bounceOffset
-                                                    + " wpZoom=" + sConfig.wallpaperZoom
-                                                    + " fastSettle=" + sConfig.fastSettle
-                                                    + " blur=" + sConfig.blurMode);
-                                        }
-                                        refreshLauncherParamCache(lpparam.classLoader);
-                                    }
-                                };
-                                IntentFilter filter = new IntentFilter(SmoothOriginConfig.ACTION_RELOAD);
-                                if (Build.VERSION.SDK_INT >= 33) {
-                                    app.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
-                                } else {
-                                    app.registerReceiver(receiver, filter);
+            Method onCreate = findMethod(Application.class, "onCreate");
+            hook(onCreate).intercept(chain -> {
+                Object res = chain.proceed();
+                if (sReceiverRegistered.compareAndSet(false, true)) {
+                    try {
+                        Application app = (Application) chain.getThisObject();
+                        BroadcastReceiver receiver = new BroadcastReceiver() {
+                            @Override
+                            public void onReceive(Context context, Intent intent) {
+                                if (intent == null || !SmoothOriginConfig.ACTION_RELOAD.equals(intent.getAction())) {
+                                    return;
                                 }
-                            } catch (Throwable t) {
-                                XposedBridge.log(TAG + ": registerReceiver failed: " + t);
+                                sConfig.readFromIntent(intent);
+                                if (sConfig.debugLog) {
+                                    logI("Live reload: enabled=" + sConfig.enabled
+                                            + " speed=" + sConfig.speedScale
+                                            + " bounce=" + sConfig.bounceOffset
+                                            + " wpZoom=" + sConfig.wallpaperZoom
+                                            + " fastSettle=" + sConfig.fastSettle
+                                            + " softOpen=" + sConfig.softOpen
+                                            + " blur=" + sConfig.blurMode);
+                                }
+                                refreshLauncherParamCache(cl);
                             }
+                        };
+                        IntentFilter filter = new IntentFilter(SmoothOriginConfig.ACTION_RELOAD);
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            app.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+                        } else {
+                            app.registerReceiver(receiver, filter);
                         }
+                    } catch (Throwable t) {
+                        logW("registerReceiver failed", t);
                     }
-            );
+                }
+                return res;
+            });
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookApplication failed: " + t);
+            logW("hookApplicationForLiveReload failed", t);
         }
     }
 
-    private static void refreshLauncherParamCache(ClassLoader cl) {
+    private void refreshLauncherParamCache(ClassLoader cl) {
         try {
-            Class<?> kaClass = XposedHelpers.findClass("k.a", cl);
-            Object kaInstance = XposedHelpers.callStaticMethod(kaClass, "c");
+            Class<?> kaClass = findClass(cl, "k.a");
+            Method getInst = findMethod(kaClass, "c");
+            Object kaInstance = getInst.invoke(null);
             if (kaInstance != null) {
-                int curType = XposedHelpers.getIntField(kaInstance, "b");
-                XposedHelpers.callMethod(kaInstance, "k", curType);
+                int curType = getIntField(kaInstance, "b");
+                Method reload = findMethod(kaClass, "k", int.class);
+                reload.invoke(kaInstance, curType);
             }
         } catch (Throwable t) {
             if (sConfig.debugLog) {
-                XposedBridge.log(TAG + ": refreshLauncherParamCache note: " + t);
+                logW("refreshLauncherParamCache note", t);
             }
         }
     }
 
     /**
      * Hook 1: Intercept OriginOS 6 AnimParamProvider (l.a) property readers.
-     * Covers open/close, side quick-switch (l.r), wallpaper zoom, launcher zoom,
-     * blur clarity, alpha ratios, minVisibleChange, and spring-back decay.
      */
-    private void hookParamProvider(XC_LoadPackage.LoadPackageParam lpparam) {
+    private void hookParamProvider(ClassLoader cl) {
         try {
-            Class<?> laClass = XposedHelpers.findClass("l.a", lpparam.classLoader);
+            Class<?> laClass = findClass(cl, "l.a");
 
-            XposedHelpers.findAndHookMethod(
-                    laClass,
-                    "v",
-                    String.class,
-                    float.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled) return;
-                            String key = (String) param.args[0];
-                            if (key == null) return;
-                            float orig = (Float) param.getResult();
-                            Float mapped = mapFloatParam(cfg, key, orig);
-                            if (mapped != null) {
-                                param.setResult(mapped);
-                            }
-                        }
-                    }
-            );
+            Method mFloat = findMethod(laClass, "v", String.class, float.class);
+            hook(mFloat).intercept(chain -> {
+                Object res = chain.proceed();
+                SmoothOriginConfig cfg = getConfig();
+                if (!cfg.enabled) return res;
+                String key = (String) chain.getArg(0);
+                if (key == null || !(res instanceof Float)) return res;
+                Float mapped = mapFloatParam(cfg, key, (Float) res);
+                return mapped != null ? mapped : res;
+            });
 
-            XposedHelpers.findAndHookMethod(
-                    laClass,
-                    "v0",
-                    String.class,
-                    long.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled) return;
-                            String key = (String) param.args[0];
-                            if (key == null) return;
-                            Long mapped = mapLongParam(cfg, key);
-                            if (mapped != null) {
-                                param.setResult(mapped);
-                            }
-                        }
-                    }
-            );
-            XposedBridge.log(TAG + ": Hooked l.a (AnimParamProvider)");
+            Method mLong = findMethod(laClass, "v0", String.class, long.class);
+            hook(mLong).intercept(chain -> {
+                Object res = chain.proceed();
+                SmoothOriginConfig cfg = getConfig();
+                if (!cfg.enabled) return res;
+                String key = (String) chain.getArg(0);
+                if (key == null) return res;
+                Long mapped = mapLongParam(cfg, key);
+                return mapped != null ? mapped : res;
+            });
+
+            logI("Hooked l.a (AnimParamProvider)");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookParamProvider failed: " + t);
+            logW("hookParamProvider failed", t);
         }
     }
 
@@ -542,61 +541,49 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
 
     /**
      * Hook 2: Direct real-time intercept of SurfaceFlinger transitions.
-     * Patches spring curves AND trims sub-pixel settling tails (minVisibleChange)
-     * so rapid app-close -> app-open transitions release immediately without stutter.
      */
-    private void hookSurfaceFlingerTransitions(XC_LoadPackage.LoadPackageParam lpparam) {
-        XC_MethodHook sfHook = new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam param) {
-                SmoothOriginConfig cfg = getConfig();
-                if (!cfg.enabled) return;
+    private void hookSurfaceFlingerTransitions(ClassLoader cl) {
+        Hooker sfHooker = chain -> {
+            SmoothOriginConfig cfg = getConfig();
+            if (cfg.enabled) {
                 Object cObj = null;
-                for (Object arg : param.args) {
+                for (Object arg : chain.getArgs()) {
                     if (arg != null && "apptransition.c".equals(arg.getClass().getName())) {
                         cObj = arg;
                         break;
                     }
                 }
                 if (cObj != null) {
-                    patchTransitionConfig(cfg, cObj, param.thisObject.getClass().getSimpleName());
+                    Object thiz = chain.getThisObject();
+                    String src = thiz != null ? thiz.getClass().getSimpleName() : "SF";
+                    patchTransitionConfig(cfg, cObj, src);
                 }
             }
+            return chain.proceed();
         };
 
         try {
-            Class<?> cClass = XposedHelpers.findClass("apptransition.c", lpparam.classLoader);
-            Class<?> aClass = XposedHelpers.findClass("apptransition.a", lpparam.classLoader);
+            Class<?> cClass = findClass(cl, "apptransition.c");
+            Class<?> aClass = findClass(cl, "apptransition.a");
 
-            XposedHelpers.findAndHookConstructor(
-                    "apptransition.sfanim.WindowTransition",
-                    lpparam.classLoader,
-                    int.class, cClass,
-                    sfHook
-            );
-            XposedHelpers.findAndHookConstructor(
-                    "apptransition.sfanim.LauncherAppTransition2",
-                    lpparam.classLoader,
-                    int.class, aClass, cClass,
-                    sfHook
-            );
-            XposedHelpers.findAndHookConstructor(
-                    "n.l",
-                    lpparam.classLoader,
-                    cClass,
-                    sfHook
-            );
-            XposedBridge.log(TAG + ": Hooked SF transitions (WindowTransition, LauncherAppTransition2, n.l)");
+            Constructor<?> wtCtor = findConstructor(findClass(cl, "apptransition.sfanim.WindowTransition"), int.class, cClass);
+            Constructor<?> ltCtor = findConstructor(findClass(cl, "apptransition.sfanim.LauncherAppTransition2"), int.class, aClass, cClass);
+            Constructor<?> nlCtor = findConstructor(findClass(cl, "n.l"), cClass);
+
+            hook(wtCtor).intercept(sfHooker);
+            hook(ltCtor).intercept(sfHooker);
+            hook(nlCtor).intercept(sfHooker);
+            logI("Hooked SF transitions (WindowTransition, LauncherAppTransition2, n.l)");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookSurfaceFlingerTransitions failed: " + t);
+            logW("hookSurfaceFlingerTransitions failed", t);
         }
     }
 
-    private static void patchTransitionConfig(SmoothOriginConfig cfg, Object cObj, String source) {
+    private void patchTransitionConfig(SmoothOriginConfig cfg, Object cObj, String source) {
         try {
-            RectF startRect = (RectF) XposedHelpers.getObjectField(cObj, "d");
-            RectF targetRect = (RectF) XposedHelpers.getObjectField(cObj, "e");
-            float[] r = (float[]) XposedHelpers.getObjectField(cObj, "r");
+            RectF startRect = (RectF) getObjectField(cObj, "d");
+            RectF targetRect = (RectF) getObjectField(cObj, "e");
+            float[] r = (float[]) getObjectField(cObj, "r");
             if (r == null || r.length < 12) return;
 
             boolean isOpen;
@@ -606,10 +593,10 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
                 if (Math.abs(targetArea - startArea) > 100f) {
                     isOpen = targetArea > startArea;
                 } else {
-                    isOpen = XposedHelpers.getBooleanField(cObj, "c");
+                    isOpen = getBooleanField(cObj, "c");
                 }
             } else {
-                isOpen = XposedHelpers.getBooleanField(cObj, "c");
+                isOpen = getBooleanField(cObj, "c");
             }
 
             SmoothOriginConfig.Profile p = cfg.getProfile();
@@ -644,251 +631,219 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
                 r[17] = Math.max(r[17], 1.6f);                          // radius (px)
             }
 
-            long[] s = (long[]) XposedHelpers.getObjectField(cObj, "s");
+            long[] s = (long[]) getObjectField(cObj, "s");
             if (s != null && s.length >= 2) {
                 s[0] = cfg.adjustDelay(isOpen ? p.openAlphaDelayMs : p.closeAlphaDelayMs);
                 s[1] = cfg.adjustDelay(isOpen ? p.openHeightDelayMs : p.closeHeightDelayMs);
             }
 
             // Adjust OriginOS frame blur ONLY when frame blur is actually active (D > 0 or E > 0).
-            // Never set stiffness J > 0 when minVisiChange K == 0.0f, otherwise native C++
-            // _V_NRTransition dyBlur spring never terminates and stalls for the 2000ms watchdog timeout.
-            float curStartBlur = XposedHelpers.getFloatField(cObj, "D");
-            float curEndBlur = XposedHelpers.getFloatField(cObj, "E");
+            float curStartBlur = getFloatField(cObj, "D");
+            float curEndBlur = getFloatField(cObj, "E");
             boolean hasFrameBlur = (curStartBlur > 0.01f || curEndBlur > 0.01f);
             if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF) {
-                XposedHelpers.setFloatField(cObj, "D", 0f);
-                XposedHelpers.setFloatField(cObj, "E", 0f);
+                setFloatField(cObj, "D", 0f);
+                setFloatField(cObj, "E", 0f);
                 if (hasFrameBlur) {
-                    XposedHelpers.setFloatField(cObj, "I", 1.0f);
-                    XposedHelpers.setFloatField(cObj, "J", 0f);
-                    XposedHelpers.setFloatField(cObj, "K", Math.max(XposedHelpers.getFloatField(cObj, "K"), 0.5f));
+                    setFloatField(cObj, "I", 1.0f);
+                    setFloatField(cObj, "J", 0f);
+                    setFloatField(cObj, "K", Math.max(getFloatField(cObj, "K"), 0.5f));
                 }
             } else if (cfg.blurMode == SmoothOriginConfig.BLUR_SUBTLE && hasFrameBlur) {
                 if (curStartBlur > p.subtleBlurRadius) {
-                    XposedHelpers.setFloatField(cObj, "D", p.subtleBlurRadius);
+                    setFloatField(cObj, "D", p.subtleBlurRadius);
                 }
                 if (curEndBlur > p.subtleBlurRadius) {
-                    XposedHelpers.setFloatField(cObj, "E", p.subtleBlurRadius);
+                    setFloatField(cObj, "E", p.subtleBlurRadius);
                 }
-                XposedHelpers.setFloatField(cObj, "I", 1.0f);
-                XposedHelpers.setFloatField(cObj, "J", cfg.adjustStiffness(520f));
-                XposedHelpers.setFloatField(cObj, "K", Math.max(XposedHelpers.getFloatField(cObj, "K"), 0.5f));
+                setFloatField(cObj, "I", 1.0f);
+                setFloatField(cObj, "J", cfg.adjustStiffness(520f));
+                setFloatField(cObj, "K", Math.max(getFloatField(cObj, "K"), 0.5f));
             }
 
             if (cfg.debugLog) {
-                XposedBridge.log(TAG + ": SF " + source + " [" + (isOpen ? "OPEN" : "CLOSE")
+                logI("SF " + source + " [" + (isOpen ? "OPEN" : "CLOSE")
                         + "] d=(" + r[0] + "," + r[1] + "," + r[2] + "," + r[3]
                         + ") k=(" + r[6] + "," + r[7] + "," + r[8] + "," + r[9] + ")");
             }
         } catch (Throwable t) {
             if (cfg.debugLog) {
-                XposedBridge.log(TAG + ": patchTransitionConfig error: " + t);
+                logW("patchTransitionConfig error", t);
             }
         }
     }
 
     /**
-     * Hook 3: RectFSpringAnim.D0() (start) — covers App-to-App Quick Switch,
-     * Recents -> App launch, and Break/Interrupt animations when switching apps rapidly.
+     * Hook 3: RectFSpringAnim.D0() — QuickSwitch / Recents / Interrupts.
      */
-    private void hookRectFSpringAnim(XC_LoadPackage.LoadPackageParam lpparam) {
+    private void hookRectFSpringAnim(ClassLoader cl) {
         try {
-            XposedHelpers.findAndHookMethod(
-                    "apptransition.utils.RectFSpringAnim",
-                    lpparam.classLoader,
-                    "D0",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled) return;
-                            Object anim = param.thisObject;
-                            try {
-                                RectF startRect = (RectF) XposedHelpers.getObjectField(anim, "j");
-                                RectF targetRect = (RectF) XposedHelpers.getObjectField(anim, "k");
-                                if (startRect == null || targetRect == null) return;
+            Method d0 = findMethod(findClass(cl, "apptransition.utils.RectFSpringAnim"), "D0");
+            hook(d0).intercept(chain -> {
+                SmoothOriginConfig cfg = getConfig();
+                if (cfg.enabled) {
+                    Object anim = chain.getThisObject();
+                    try {
+                        RectF startRect = (RectF) getObjectField(anim, "j");
+                        RectF targetRect = (RectF) getObjectField(anim, "k");
+                        if (startRect != null && targetRect != null) {
+                            float startArea = Math.abs(startRect.width() * startRect.height());
+                            float targetArea = Math.abs(targetRect.width() * targetRect.height());
+                            SmoothOriginConfig.Profile p = cfg.getProfile();
 
-                                float startArea = Math.abs(startRect.width() * startRect.height());
-                                float targetArea = Math.abs(targetRect.width() * targetRect.height());
-                                SmoothOriginConfig.Profile p = cfg.getProfile();
+                            float[] d;
+                            float[] k;
+                            boolean isAppSwitch = false;
 
-                                float[] d;
-                                float[] k;
-                                boolean isAppSwitch = false;
-
-                                if (startArea > 1000f && targetArea > 1000f
-                                        && Math.max(startArea, targetArea) / Math.min(startArea, targetArea) < 1.38f) {
-                                    // App-to-App Quick Switch / horizontal swipe between apps:
-                                    // Crisp, smooth, zero-overshoot settle so rapid back-and-forth never stutters
-                                    isAppSwitch = true;
-                                    float swD = cfg.adjustDamping(Math.max(0.93f, p.openDamping[0]), false);
-                                    float swK = cfg.adjustStiffness(Math.max(460f, p.openStiffness[0] * 1.12f));
-                                    d = new float[]{swD, swD, swD, swD, 1.00f, swD};
-                                    k = new float[]{swK, swK, swK, swK * 1.05f, cfg.adjustStiffness(900f), swK};
-                                } else if (targetArea >= startArea) {
-                                    d = new float[6];
-                                    k = new float[6];
-                                    for (int i = 0; i < 6; i++) {
-                                        d[i] = cfg.adjustDamping(p.openDamping[i], i == 4);
-                                        k[i] = cfg.adjustStiffness(p.openStiffness[i] * 1.08f);
-                                    }
-                                } else {
-                                    d = new float[6];
-                                    k = new float[6];
-                                    for (int i = 0; i < 6; i++) {
-                                        d[i] = cfg.adjustDamping(p.closeDamping[i], i == 4);
-                                        k[i] = cfg.adjustStiffness(p.closeStiffness[i] * 1.10f);
-                                    }
+                            if (startArea > 1000f && targetArea > 1000f
+                                    && Math.max(startArea, targetArea) / Math.min(startArea, targetArea) < 1.38f) {
+                                isAppSwitch = true;
+                                float swD = cfg.adjustDamping(Math.max(0.93f, p.openDamping[0]), false);
+                                float swK = cfg.adjustStiffness(Math.max(460f, p.openStiffness[0] * 1.12f));
+                                d = new float[]{swD, swD, swD, swD, 1.00f, swD};
+                                k = new float[]{swK, swK, swK, swK * 1.05f, cfg.adjustStiffness(900f), swK};
+                            } else if (targetArea >= startArea) {
+                                d = new float[6];
+                                k = new float[6];
+                                for (int i = 0; i < 6; i++) {
+                                    d[i] = cfg.adjustDamping(p.openDamping[i], i == 4);
+                                    k[i] = cfg.adjustStiffness(p.openStiffness[i] * 1.08f);
                                 }
-
-                                // Field map: K/Q/d0 = cornerRadius (index 5), L/R/e0 = alpha (index 4)
-                                XposedHelpers.setFloatField(anim, "G", d[0]);
-                                XposedHelpers.setFloatField(anim, "H", d[1]);
-                                XposedHelpers.setFloatField(anim, "I", d[2]);
-                                XposedHelpers.setFloatField(anim, "J", d[3]);
-                                XposedHelpers.setFloatField(anim, "K", d[5]);
-                                XposedHelpers.setFloatField(anim, "L", d[4]);
-
-                                XposedHelpers.setFloatField(anim, "M", k[0]);
-                                XposedHelpers.setFloatField(anim, "N", k[1]);
-                                XposedHelpers.setFloatField(anim, "O", k[2]);
-                                XposedHelpers.setFloatField(anim, "P", k[3]);
-                                XposedHelpers.setFloatField(anim, "Q", k[5]);
-                                XposedHelpers.setFloatField(anim, "R", k[4]);
-
-                                if (cfg.fastSettle) {
-                                    float posMin = isAppSwitch ? 2.5f : 2.0f;
-                                    XposedHelpers.setFloatField(anim, "Y", Math.max(XposedHelpers.getFloatField(anim, "Y"), posMin));
-                                    XposedHelpers.setFloatField(anim, "Z", Math.max(XposedHelpers.getFloatField(anim, "Z"), posMin));
-                                    XposedHelpers.setFloatField(anim, "a0", Math.max(XposedHelpers.getFloatField(anim, "a0"), posMin));
-                                    XposedHelpers.setFloatField(anim, "b0", Math.max(XposedHelpers.getFloatField(anim, "b0"), 0.016f));
-                                    XposedHelpers.setFloatField(anim, "d0", Math.max(XposedHelpers.getFloatField(anim, "d0"), 1.5f));
-                                    XposedHelpers.setFloatField(anim, "e0", Math.max(XposedHelpers.getFloatField(anim, "e0"), 0.03f));
-                                }
-
-                                if (cfg.debugLog) {
-                                    XposedBridge.log(TAG + ": RectFSpringAnim ["
-                                            + (isAppSwitch ? "APP_SWITCH" : (targetArea >= startArea ? "OPEN" : "CLOSE"))
-                                            + "] d=" + d[0] + " k=" + k[0]);
-                                }
-                            } catch (Throwable t) {
-                                if (cfg.debugLog) {
-                                    XposedBridge.log(TAG + ": RectFSpringAnim hook error: " + t);
+                            } else {
+                                d = new float[6];
+                                k = new float[6];
+                                for (int i = 0; i < 6; i++) {
+                                    d[i] = cfg.adjustDamping(p.closeDamping[i], i == 4);
+                                    k[i] = cfg.adjustStiffness(p.closeStiffness[i] * 1.10f);
                                 }
                             }
+
+                            setFloatField(anim, "G", d[0]);
+                            setFloatField(anim, "H", d[1]);
+                            setFloatField(anim, "I", d[2]);
+                            setFloatField(anim, "J", d[3]);
+                            setFloatField(anim, "K", d[5]);
+                            setFloatField(anim, "L", d[4]);
+
+                            setFloatField(anim, "M", k[0]);
+                            setFloatField(anim, "N", k[1]);
+                            setFloatField(anim, "O", k[2]);
+                            setFloatField(anim, "P", k[3]);
+                            setFloatField(anim, "Q", k[5]);
+                            setFloatField(anim, "R", k[4]);
+
+                            if (cfg.fastSettle) {
+                                float posMin = isAppSwitch ? 2.5f : 2.0f;
+                                setFloatField(anim, "Y", Math.max(getFloatField(anim, "Y"), posMin));
+                                setFloatField(anim, "Z", Math.max(getFloatField(anim, "Z"), posMin));
+                                setFloatField(anim, "a0", Math.max(getFloatField(anim, "a0"), posMin));
+                                setFloatField(anim, "b0", Math.max(getFloatField(anim, "b0"), 0.016f));
+                                setFloatField(anim, "d0", Math.max(getFloatField(anim, "d0"), 1.5f));
+                                setFloatField(anim, "e0", Math.max(getFloatField(anim, "e0"), 0.03f));
+                            }
+
+                            if (cfg.debugLog) {
+                                logI("RectFSpringAnim ["
+                                        + (isAppSwitch ? "APP_SWITCH" : (targetArea >= startArea ? "OPEN" : "CLOSE"))
+                                        + "] d=" + d[0] + " k=" + k[0]);
+                            }
                         }
+                    } catch (Throwable t) {
+                        if (cfg.debugLog) logW("RectFSpringAnim hook error", t);
                     }
-            );
-            XposedBridge.log(TAG + ": Hooked RectFSpringAnim.D0() (QuickSwitch / Recents / Interrupt)");
+                }
+                return chain.proceed();
+            });
+            logI("Hooked RectFSpringAnim.D0() (QuickSwitch / Recents / Interrupt)");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookRectFSpringAnim failed: " + t);
+            logW("hookRectFSpringAnim failed", t);
         }
     }
 
     /**
      * Hook 4: Gesture swipe & icon return physics (AnimationArgProvider).
      */
-    private void hookAnimationArgProvider(XC_LoadPackage.LoadPackageParam lpparam) {
+    private void hookAnimationArgProvider(ClassLoader cl) {
         try {
-            XposedHelpers.findAndHookMethod(
-                    "com.android.quickstep.anim.AnimationArgProvider",
-                    lpparam.classLoader,
-                    "provide",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled) return;
-                            Object arg = param.getResult();
-                            if (arg == null) return;
-                            try {
-                                SmoothOriginConfig.Profile p = cfg.getProfile();
-                                XposedHelpers.setIntField(arg, "scaleSpringStiffness", Math.round(cfg.adjustStiffness(p.argScaleStiffness)));
-                                XposedHelpers.setFloatField(arg, "scaleSpringDumpingRatio", cfg.adjustDamping(p.argScaleDamping, false));
-                                XposedHelpers.setIntField(arg, "returnSpringStiffnessX", Math.round(cfg.adjustStiffness(p.argReturnStiffnessX)));
-                                XposedHelpers.setFloatField(arg, "returnSpringDumpingRatioX", cfg.adjustDamping(p.argReturnDampingX, false));
-                                XposedHelpers.setIntField(arg, "returnSpringStiffnessY", Math.round(cfg.adjustStiffness(p.argReturnStiffnessY)));
-                                XposedHelpers.setFloatField(arg, "returnSpringDumpingRatioY", cfg.adjustDamping(p.argReturnDampingY, false));
-                                XposedHelpers.setFloatField(arg, "flingFrictionX", p.argFlingFriction);
-                                XposedHelpers.setFloatField(arg, "flingFrictionY", p.argFlingFriction);
-                                XposedHelpers.setFloatField(arg, "windowAlphaStartRatio", p.closeAlphaStartRatio);
-                                XposedHelpers.setFloatField(arg, "windowAlphaEndRatio", p.closeAlphaEndRatio);
-                                XposedHelpers.setObjectField(arg, "windowAlphaInterpolator", SMOOTH_ALPHA_INTERPOLATOR);
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                    }
-            );
-            XposedBridge.log(TAG + ": Hooked AnimationArgProvider.provide()");
+            Method provide = findMethod(findClass(cl, "com.android.quickstep.anim.AnimationArgProvider"), "provide");
+            hook(provide).intercept(chain -> {
+                Object arg = chain.proceed();
+                SmoothOriginConfig cfg = getConfig();
+                if (!cfg.enabled || arg == null) return arg;
+                try {
+                    SmoothOriginConfig.Profile p = cfg.getProfile();
+                    setIntField(arg, "scaleSpringStiffness", Math.round(cfg.adjustStiffness(p.argScaleStiffness)));
+                    setFloatField(arg, "scaleSpringDumpingRatio", cfg.adjustDamping(p.argScaleDamping, false));
+                    setIntField(arg, "returnSpringStiffnessX", Math.round(cfg.adjustStiffness(p.argReturnStiffnessX)));
+                    setFloatField(arg, "returnSpringDumpingRatioX", cfg.adjustDamping(p.argReturnDampingX, false));
+                    setIntField(arg, "returnSpringStiffnessY", Math.round(cfg.adjustStiffness(p.argReturnStiffnessY)));
+                    setFloatField(arg, "returnSpringDumpingRatioY", cfg.adjustDamping(p.argReturnDampingY, false));
+                    setFloatField(arg, "flingFrictionX", p.argFlingFriction);
+                    setFloatField(arg, "flingFrictionY", p.argFlingFriction);
+                    setFloatField(arg, "windowAlphaStartRatio", p.closeAlphaStartRatio);
+                    setFloatField(arg, "windowAlphaEndRatio", p.closeAlphaEndRatio);
+                    setObjectField(arg, "windowAlphaInterpolator", SMOOTH_ALPHA_INTERPOLATOR);
+                } catch (Throwable ignored) {}
+                return arg;
+            });
+            logI("Hooked AnimationArgProvider.provide()");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookAnimationArgProvider failed: " + t);
+            logW("hookAnimationArgProvider failed", t);
         }
     }
 
     /**
-     * Hook 5: Home screen DragLayer zoom spring physics (k.a -> h()) & end scale (t0.f -> a(Bundle)).
+     * Hook 5: Home screen DragLayer zoom spring physics (k.a.h()) & end scale (t0.f.a(Bundle)).
      */
-    private void hookDragLayerScale(XC_LoadPackage.LoadPackageParam lpparam) {
+    private void hookDragLayerScale(ClassLoader cl) {
         try {
-            XposedHelpers.findAndHookMethod(
-                    "k.a",
-                    lpparam.classLoader,
-                    "h",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled) return;
-                            try {
-                                Object mi = XposedHelpers.getObjectField(param.thisObject, "a");
-                                if (mi == null) return;
-                                SmoothOriginConfig.Profile p = cfg.getProfile();
-                                float openD = cfg.adjustDamping(p.openLauncherDamping, false);
-                                float openK = cfg.adjustStiffness(p.openLauncherStiffness);
-                                float closeD = cfg.adjustDamping(p.closeLauncherDamping, false);
-                                float closeK = cfg.adjustStiffness(p.closeLauncherStiffness);
+            Method hMethod = findMethod(findClass(cl, "k.a"), "h");
+            hook(hMethod).intercept(chain -> {
+                SmoothOriginConfig cfg = getConfig();
+                if (cfg.enabled) {
+                    try {
+                        Object mi = getObjectField(chain.getThisObject(), "a");
+                        if (mi != null) {
+                            SmoothOriginConfig.Profile p = cfg.getProfile();
+                            float openD = cfg.adjustDamping(p.openLauncherDamping, false);
+                            float openK = cfg.adjustStiffness(p.openLauncherStiffness);
+                            float closeD = cfg.adjustDamping(p.closeLauncherDamping, false);
+                            float closeK = cfg.adjustStiffness(p.closeLauncherStiffness);
 
-                                XposedHelpers.setFloatField(mi, "A1", openD);
-                                XposedHelpers.setFloatField(mi, "B1", openK);
-                                XposedHelpers.setFloatField(mi, "C1", openD);
-                                XposedHelpers.setFloatField(mi, "D1", openK);
+                            setFloatField(mi, "A1", openD);
+                            setFloatField(mi, "B1", openK);
+                            setFloatField(mi, "C1", openD);
+                            setFloatField(mi, "D1", openK);
 
-                                XposedHelpers.setFloatField(mi, "Q1", closeD);
-                                XposedHelpers.setFloatField(mi, "R1", closeK);
-                                XposedHelpers.setFloatField(mi, "S1", closeD);
-                                XposedHelpers.setFloatField(mi, "T1", closeK);
-                            } catch (Throwable ignored) {
-                            }
+                            setFloatField(mi, "Q1", closeD);
+                            setFloatField(mi, "R1", closeK);
+                            setFloatField(mi, "S1", closeD);
+                            setFloatField(mi, "T1", closeK);
                         }
-                    }
-            );
-            XposedBridge.log(TAG + ": Hooked k.a.h() (DragLayer Zoom Physics)");
+                    } catch (Throwable ignored) {}
+                }
+                return chain.proceed();
+            });
+            logI("Hooked k.a.h() (DragLayer Zoom Physics)");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookDragLayerScale failed: " + t);
+            logW("hookDragLayerScale failed", t);
         }
 
         try {
-            XposedHelpers.findAndHookMethod(
-                    "t0.f",
-                    lpparam.classLoader,
-                    "a",
-                    android.os.Bundle.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled) return;
-                            android.os.Bundle bundle = (android.os.Bundle) param.args[0];
-                            if (bundle != null && bundle.containsKey("DRAGLAYER_END_SCALE")) {
-                                bundle.putFloat("DRAGLAYER_END_SCALE", cfg.getProfile().homeIconEndScale);
-                            }
-                        }
+            Method aMethod = findMethod(findClass(cl, "t0.f"), "a", Bundle.class);
+            hook(aMethod).intercept(chain -> {
+                SmoothOriginConfig cfg = getConfig();
+                if (cfg.enabled) {
+                    Bundle bundle = (Bundle) chain.getArg(0);
+                    if (bundle != null && bundle.containsKey("DRAGLAYER_END_SCALE")) {
+                        bundle.putFloat("DRAGLAYER_END_SCALE", cfg.getProfile().homeIconEndScale);
                     }
-            );
-            XposedBridge.log(TAG + ": Hooked t0.f.a(Bundle) (Home Icon End Scale)");
+                }
+                return chain.proceed();
+            });
+            logI("Hooked t0.f.a(Bundle) (Home Icon End Scale)");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookDragLayerEndScale failed: " + t);
+            logW("hookDragLayerEndScale failed", t);
         }
     }
 
@@ -896,239 +851,254 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
      * Hook 6: Prevent OriginOS 6 QuickstepFpsManager / RefreshRateUtils / QuickstepFeatureManager
      * from throttling Launcher / Recents / Gestures down to 60Hz or 90Hz.
      */
-    private void hookRefreshRateNoDowngrade(XC_LoadPackage.LoadPackageParam lpparam) {
+    private void hookRefreshRateNoDowngrade(ClassLoader cl) {
         try {
-            XposedHelpers.findAndHookMethod(
-                    "com.android.quickstep.perf.QuickstepFpsManager",
-                    lpparam.classLoader,
-                    "setFps",
-                    int.class,
-                    boolean.class,
-                    boolean.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled) return;
-                            int reqFps = (Integer) param.args[0];
-                            if (reqFps > 0 && reqFps < 120) {
-                                param.setResult(Boolean.FALSE);
-                            }
-                        }
-                    }
-            );
-            XposedBridge.log(TAG + ": Hooked QuickstepFpsManager.setFps() (No 60/90Hz Downgrade)");
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookQuickstepFpsManager failed: " + t);
-        }
-
-        try {
-            Class<?> rrClass = XposedHelpers.findClass("com.android.quickstep.utils.RefreshRateUtils", lpparam.classLoader);
-            XposedHelpers.findAndHookMethod(
-                    rrClass,
-                    "setFps60Mode",
-                    boolean.class,
-                    boolean.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            if (getConfig().enabled && Boolean.TRUE.equals(param.args[0])) {
-                                param.setResult(null);
-                            }
-                        }
-                    }
-            );
-            XposedHelpers.findAndHookMethod(
-                    rrClass,
-                    "setFps60Mode",
-                    android.view.Window.class,
-                    boolean.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            if (getConfig().enabled && Boolean.TRUE.equals(param.args[1])) {
-                                param.setResult(null);
-                            }
-                        }
-                    }
-            );
-            XposedHelpers.findAndHookMethod(
-                    rrClass,
-                    "setFps90ModeByWindow",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            if (getConfig().enabled) {
-                                param.setResult(null);
-                            }
-                        }
-                    }
-            );
-            XposedBridge.log(TAG + ": Hooked RefreshRateUtils (Blocked 60Hz/90Hz Locks)");
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookRefreshRateUtils failed: " + t);
-        }
-
-        try {
-            Class<?> fmClass = XposedHelpers.findClass("com.android.quickstep.perf.QuickstepFeatureManager", lpparam.classLoader);
-            XC_MethodHook zeroCapHook = new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    if (!getConfig().enabled) return;
-                    Object res = param.getResult();
-                    if (res instanceof Integer) {
-                        int fps = (Integer) res;
-                        if (fps > 0 && fps < 120) {
-                            param.setResult(0);
-                        }
+            Method setFps = findMethod(
+                    findClass(cl, "com.android.quickstep.perf.QuickstepFpsManager"),
+                    "setFps", int.class, boolean.class, boolean.class);
+            hook(setFps).intercept(chain -> {
+                SmoothOriginConfig cfg = getConfig();
+                if (cfg.enabled) {
+                    int reqFps = (Integer) chain.getArg(0);
+                    if (reqFps > 0 && reqFps < 120) {
+                        return Boolean.FALSE;
                     }
                 }
+                return chain.proceed();
+            });
+            logI("Hooked QuickstepFpsManager.setFps() (No 60/90Hz Downgrade)");
+        } catch (Throwable t) {
+            logW("hookQuickstepFpsManager failed", t);
+        }
+
+        try {
+            Class<?> rrClass = findClass(cl, "com.android.quickstep.utils.RefreshRateUtils");
+            hook(findMethod(rrClass, "setFps60Mode", boolean.class, boolean.class)).intercept(chain -> {
+                if (getConfig().enabled && Boolean.TRUE.equals(chain.getArg(0))) {
+                    return null;
+                }
+                return chain.proceed();
+            });
+            hook(findMethod(rrClass, "setFps60Mode", Window.class, boolean.class)).intercept(chain -> {
+                if (getConfig().enabled && Boolean.TRUE.equals(chain.getArg(1))) {
+                    return null;
+                }
+                return chain.proceed();
+            });
+            hook(findMethod(rrClass, "setFps90ModeByWindow")).intercept(chain -> {
+                if (getConfig().enabled) {
+                    return null;
+                }
+                return chain.proceed();
+            });
+            logI("Hooked RefreshRateUtils (Blocked 60Hz/90Hz Locks)");
+        } catch (Throwable t) {
+            logW("hookRefreshRateUtils failed", t);
+        }
+
+        try {
+            Class<?> fmClass = findClass(cl, "com.android.quickstep.perf.QuickstepFeatureManager");
+            Hooker zeroCapHooker = chain -> {
+                Object res = chain.proceed();
+                if (!getConfig().enabled) return res;
+                if (res instanceof Integer) {
+                    int fps = (Integer) res;
+                    if (fps > 0 && fps < 120) {
+                        return 0;
+                    }
+                }
+                return res;
             };
             String[] fpsGetters = new String[]{"getAllFps", "getRecentsFps", "getSysUIPanelFps", "getSysUIPanelFpsForBlur"};
             for (String m : fpsGetters) {
                 try {
-                    XposedHelpers.findAndHookMethod(fmClass, m, zeroCapHook);
+                    hook(findMethod(fmClass, m)).intercept(zeroCapHooker);
                 } catch (Throwable ignored) {}
             }
-            XposedBridge.log(TAG + ": Hooked QuickstepFeatureManager FPS caps");
+            logI("Hooked QuickstepFeatureManager FPS caps");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookQuickstepFeatureManager failed: " + t);
+            logW("hookQuickstepFeatureManager failed", t);
         }
     }
 
     /**
-     * Hook 7: Reduce Recents/QuickSwitch gesture frame deferral from 3 frames (~25ms) to 1 frame (~8ms)
-     * when Fast-Settle is enabled for snappier gesture-to-app handoff.
+     * Hook 7: Reduce Recents/QuickSwitch gesture frame deferral from 3 frames (~25ms) to 1 frame (~8ms).
      */
-    private void hookDeferFrameCount(XC_LoadPackage.LoadPackageParam lpparam) {
+    private void hookDeferFrameCount(ClassLoader cl) {
         try {
-            XposedHelpers.findAndHookMethod(
-                    "com.android.quickstep.utils.DeferFrameUtils",
-                    lpparam.classLoader,
-                    "getDeferFrameCount",
-                    String.class,
-                    boolean.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled || !cfg.fastSettle) return;
-                            Object res = param.getResult();
-                            if (res instanceof Integer && (Integer) res > 1) {
-                                param.setResult(1);
-                            }
-                        }
-                    }
-            );
-            XposedBridge.log(TAG + ": Hooked DeferFrameUtils.getDeferFrameCount() (3 -> 1 frame)");
+            Method getDefer = findMethod(
+                    findClass(cl, "com.android.quickstep.utils.DeferFrameUtils"),
+                    "getDeferFrameCount", String.class, boolean.class);
+            hook(getDefer).intercept(chain -> {
+                Object res = chain.proceed();
+                SmoothOriginConfig cfg = getConfig();
+                if (cfg.enabled && cfg.fastSettle && res instanceof Integer && (Integer) res > 1) {
+                    return 1;
+                }
+                return res;
+            });
+            logI("Hooked DeferFrameUtils.getDeferFrameCount() (3 -> 1 frame)");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookDeferFrameCount failed: " + t);
+            logW("hookDeferFrameCount failed", t);
         }
     }
 
     /**
-     * Hook 8: Eliminate heavy SurfaceFlinger GPU Motion Blur (MBlur:1) & redundant/zero Dynamic Blur (isDyBlur:1)
-     * passes that saturate GPU (>8.33ms) and SurfaceFlinger CPU (~98%) during rapid multi-app launches.
+     * Hook 8: Eliminate heavy SurfaceFlinger GPU Motion Blur (MBlur:1) & redundant Dynamic Blur (isDyBlur:1).
      */
-    private void hookMotionBlurAndGpuRelief(XC_LoadPackage.LoadPackageParam lpparam) {
+    private void hookMotionBlurAndGpuRelief(ClassLoader cl) {
         try {
-            Class<?> b3Class = XposedHelpers.findClass("apptransition.b3", lpparam.classLoader);
-            XposedHelpers.findAndHookMethod(
-                    b3Class,
-                    "f",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (cfg.enabled && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
-                                param.setResult(Boolean.FALSE);
-                            }
+            Class<?> b3Class = findClass(cl, "apptransition.b3");
+            hook(findMethod(b3Class, "f")).intercept(chain -> {
+                Object res = chain.proceed();
+                SmoothOriginConfig cfg = getConfig();
+                if (cfg.enabled && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                    return Boolean.FALSE;
+                }
+                return res;
+            });
+            hook(findMethod(b3Class, "g", SurfaceControl.Transaction.class, SurfaceControl.class, boolean.class))
+                    .intercept(chain -> {
+                        SmoothOriginConfig cfg = getConfig();
+                        if (cfg.enabled && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK
+                                && Boolean.TRUE.equals(chain.getArg(2))) {
+                            return null;
                         }
-                    }
-            );
-            XposedHelpers.findAndHookMethod(
-                    b3Class,
-                    "g",
-                    android.view.SurfaceControl.Transaction.class,
-                    android.view.SurfaceControl.class,
-                    boolean.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (cfg.enabled && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK
-                                    && Boolean.TRUE.equals(param.args[2])) {
-                                param.setResult(null);
-                            }
-                        }
-                    }
-            );
-            XposedBridge.log(TAG + ": Hooked apptransition.b3 (Disabled Heavy SF MotionBlur)");
+                        return chain.proceed();
+                    });
+            logI("Hooked apptransition.b3 (Disabled Heavy SF MotionBlur)");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookMotionBlur failed: " + t);
+            logW("hookMotionBlur failed", t);
         }
 
         try {
-            XposedHelpers.findAndHookMethod(
-                    "apptransition.sfanim.WindowTransition",
-                    lpparam.classLoader,
-                    "writeToParcel",
-                    android.os.Parcel.class,
-                    int.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled) return;
-                            Object wt = param.thisObject;
-                            try {
-                                if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
-                                    XposedHelpers.setBooleanField(wt, "o", false); // MBlur = 0
-                                }
-                                boolean isBurst = (android.os.SystemClock.uptimeMillis() - sLastTransitionMs) < 1600L;
-                                if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF || (cfg.fastSettle && isBurst)) {
-                                    XposedHelpers.setBooleanField(wt, "u", false); // isDyBlur = 0
-                                } else if (XposedHelpers.getBooleanField(wt, "u")) {
-                                    Object dyP = XposedHelpers.getObjectField(wt, "v");
-                                    if (dyP != null) {
-                                        float s = XposedHelpers.getFloatField(dyP, "b");
-                                        float e = XposedHelpers.getFloatField(dyP, "c");
-                                        if (s <= 0.01f && e <= 0.01f) {
-                                            // Never spin up a GPU dyBlur render pass when radius is 0 -> 0
-                                            XposedHelpers.setBooleanField(wt, "u", false);
-                                        }
-                                    }
-                                }
-                            } catch (Throwable ignored) {}
+            Method wtWrite = findMethod(
+                    findClass(cl, "apptransition.sfanim.WindowTransition"),
+                    "writeToParcel", Parcel.class, int.class);
+            hook(wtWrite).intercept(chain -> {
+                SmoothOriginConfig cfg = getConfig();
+                if (cfg.enabled) {
+                    Object wt = chain.getThisObject();
+                    try {
+                        if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                            setBooleanField(wt, "o", false); // MBlur = 0
                         }
-                    }
-            );
-            XposedHelpers.findAndHookMethod(
-                    "apptransition.sfanim.LauncherAppTransition2",
-                    lpparam.classLoader,
-                    "writeToParcel",
-                    android.os.Parcel.class,
-                    int.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            SmoothOriginConfig cfg = getConfig();
-                            if (!cfg.enabled) return;
-                            Object lt = param.thisObject;
-                            try {
-                                if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
-                                    XposedHelpers.setBooleanField(lt, "Y", false); // MBlur = 0
+                        boolean isBurst = (android.os.SystemClock.uptimeMillis() - sLastTransitionMs) < 1600L;
+                        if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF || (cfg.fastSettle && isBurst)) {
+                            setBooleanField(wt, "u", false); // isDyBlur = 0
+                        } else if (getBooleanField(wt, "u")) {
+                            Object dyP = getObjectField(wt, "v");
+                            if (dyP != null) {
+                                float s = getFloatField(dyP, "b");
+                                float e = getFloatField(dyP, "c");
+                                if (s <= 0.01f && e <= 0.01f) {
+                                    setBooleanField(wt, "u", false);
                                 }
-                                if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF) {
-                                    XposedHelpers.setBooleanField(lt, "u", false); // isDyBlur = 0
-                                }
-                            } catch (Throwable ignored) {}
+                            }
                         }
-                    }
-            );
-            XposedBridge.log(TAG + ": Hooked SF writeToParcel (Zero-Waste GPU Blur Guard)");
+                    } catch (Throwable ignored) {}
+                }
+                return chain.proceed();
+            });
+
+            Method ltWrite = findMethod(
+                    findClass(cl, "apptransition.sfanim.LauncherAppTransition2"),
+                    "writeToParcel", Parcel.class, int.class);
+            hook(ltWrite).intercept(chain -> {
+                SmoothOriginConfig cfg = getConfig();
+                if (cfg.enabled) {
+                    Object lt = chain.getThisObject();
+                    try {
+                        if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                            setBooleanField(lt, "Y", false); // MBlur = 0
+                        }
+                        if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF) {
+                            setBooleanField(lt, "u", false); // isDyBlur = 0
+                        }
+                    } catch (Throwable ignored) {}
+                }
+                return chain.proceed();
+            });
+            logI("Hooked SF writeToParcel (Zero-Waste GPU Blur Guard)");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hookSfWriteToParcel failed: " + t);
+            logW("hookSfWriteToParcel failed", t);
         }
+    }
+
+    // =========================================================
+    // Cached pure-Java reflection helpers (zero legacy XposedHelpers dependency)
+    // =========================================================
+    private static Class<?> findClass(ClassLoader cl, String name) throws ClassNotFoundException {
+        return Class.forName(name, false, cl);
+    }
+
+    private static Method findMethod(Class<?> cls, String name, Class<?>... params) throws NoSuchMethodException {
+        Class<?> c = cls;
+        while (c != null) {
+            try {
+                Method m = c.getDeclaredMethod(name, params);
+                m.setAccessible(true);
+                return m;
+            } catch (NoSuchMethodException ignored) {
+                c = c.getSuperclass();
+            }
+        }
+        throw new NoSuchMethodException(cls.getName() + "#" + name);
+    }
+
+    private static Constructor<?> findConstructor(Class<?> cls, Class<?>... params) throws NoSuchMethodException {
+        Constructor<?> ctor = cls.getDeclaredConstructor(params);
+        ctor.setAccessible(true);
+        return ctor;
+    }
+
+    private static Field findField(Class<?> cls, String name) throws NoSuchFieldException {
+        String key = cls.getName() + "#" + name;
+        Field cached = sFieldCache.get(key);
+        if (cached != null) return cached;
+        Class<?> c = cls;
+        while (c != null) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                sFieldCache.put(key, f);
+                return f;
+            } catch (NoSuchFieldException ignored) {
+                c = c.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(key);
+    }
+
+    private static Object getObjectField(Object obj, String name) throws Exception {
+        return findField(obj.getClass(), name).get(obj);
+    }
+
+    private static void setObjectField(Object obj, String name, Object val) throws Exception {
+        findField(obj.getClass(), name).set(obj, val);
+    }
+
+    private static float getFloatField(Object obj, String name) throws Exception {
+        return findField(obj.getClass(), name).getFloat(obj);
+    }
+
+    private static void setFloatField(Object obj, String name, float val) throws Exception {
+        findField(obj.getClass(), name).setFloat(obj, val);
+    }
+
+    private static int getIntField(Object obj, String name) throws Exception {
+        return findField(obj.getClass(), name).getInt(obj);
+    }
+
+    private static void setIntField(Object obj, String name, int val) throws Exception {
+        findField(obj.getClass(), name).setInt(obj, val);
+    }
+
+    private static boolean getBooleanField(Object obj, String name) throws Exception {
+        return findField(obj.getClass(), name).getBoolean(obj);
+    }
+
+    private static void setBooleanField(Object obj, String name, boolean val) throws Exception {
+        findField(obj.getClass(), name).setBoolean(obj, val);
     }
 }

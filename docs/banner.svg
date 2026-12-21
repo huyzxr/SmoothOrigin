@@ -83,14 +83,14 @@
 
     <!-- Feature pills -->
     <g transform="translate(0, 62)">
-      <rect width="132" height="30" rx="15" fill="#0EA5E9" fill-opacity="0.18" stroke="#38BDF8" stroke-opacity="0.45"/>
-      <text x="66" y="20" text-anchor="middle" fill="#7DD3FC" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">LSPosed API 82+</text>
+      <rect width="144" height="30" rx="15" fill="#0EA5E9" fill-opacity="0.18" stroke="#38BDF8" stroke-opacity="0.45"/>
+      <text x="72" y="20" text-anchor="middle" fill="#7DD3FC" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">libxposed API 102</text>
 
-      <rect x="144" width="128" height="30" rx="15" fill="#10B981" fill-opacity="0.16" stroke="#34D399" stroke-opacity="0.45"/>
-      <text x="208" y="20" text-anchor="middle" fill="#6EE7B7" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Zero Disk I/O</text>
+      <rect x="156" width="128" height="30" rx="15" fill="#10B981" fill-opacity="0.16" stroke="#34D399" stroke-opacity="0.45"/>
+      <text x="220" y="20" text-anchor="middle" fill="#6EE7B7" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Zero Disk I/O</text>
 
-      <rect x="284" width="128" height="30" rx="15" fill="#6366F1" fill-opacity="0.18" stroke="#818CF8" stroke-opacity="0.45"/>
-      <text x="348" y="20" text-anchor="middle" fill="#C7D2FE" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Fast-Settle 120Hz</text>
+      <rect x="296" width="128" height="30" rx="15" fill="#6366F1" fill-opacity="0.18" stroke="#818CF8" stroke-opacity="0.45"/>
+      <text x="360" y="20" text-anchor="middle" fill="#C7D2FE" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Fast-Settle 120Hz</text>
     </g>
   </g>
 </svg>
