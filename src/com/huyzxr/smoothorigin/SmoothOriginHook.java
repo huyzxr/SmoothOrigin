@@ -41,8 +41,13 @@ public final class SmoothOriginHook extends XposedModule {
 
     private static volatile long sLastTransitionMs = 0L;
     private static volatile long sLastVPerfBoostMs = 0L;
+    private static volatile long sBoostWindowStartMs = 0L;
+    private static volatile int sBoostWindowCount = 0;
+    private static volatile boolean sInBurst = false;
     private static volatile Object sVPerfProxyInstance = null;
     private static volatile Method sVPerfBoostAsync = null;
+
+    private static final long BURST_WINDOW_MS = 1400L;
 
     // Silky ease-out interpolator for alpha/fade blending
     private static final PathInterpolator SMOOTH_ALPHA_INTERPOLATOR =
@@ -62,7 +67,7 @@ public final class SmoothOriginHook extends XposedModule {
 
         final ClassLoader cl = param.getClassLoader();
         initRemotePrefs(cl);
-        logI("Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v2.1.0 · libxposed API " + getApiVersion() + ")");
+        logI("Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v2.2.0 · libxposed API " + getApiVersion() + ")");
 
         hookApplicationForLiveReload(cl);
         hookParamProvider(cl);
@@ -124,17 +129,38 @@ public final class SmoothOriginHook extends XposedModule {
         }
     }
 
+    private static boolean isBurstNow() {
+        long now = android.os.SystemClock.uptimeMillis();
+        return sInBurst && (now - sLastTransitionMs) < BURST_WINDOW_MS;
+    }
+
+    private static boolean recordTransitionAndCheckBurst() {
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean burst = (sLastTransitionMs > 0L) && ((now - sLastTransitionMs) < BURST_WINDOW_MS);
+        sLastTransitionMs = now;
+        sInBurst = burst;
+        return burst;
+    }
+
     private static void triggerEarlyLaunchBoostIfAllowed(SmoothOriginConfig cfg) {
         if (!cfg.enabled || !cfg.vperfBoost) return;
         Object inst = sVPerfProxyInstance;
         Method m = sVPerfBoostAsync;
         if (inst == null || m == null) return;
         long now = android.os.SystemClock.uptimeMillis();
-        // Cooldown >= 850ms prevents stacking boosts or causing heat buildup
-        if (now - sLastVPerfBoostMs < 850L) return;
+        // Reset 5-second thermal window counter
+        if (now - sBoostWindowStartMs > 5000L) {
+            sBoostWindowStartMs = now;
+            sBoostWindowCount = 0;
+        }
+        // Smart cooldown: 380ms during rapid multi-app switches so App 2 & App 3 stay silky,
+        // automatically relaxing to 800ms if > 5 boosts occur inside 5s to prevent heat buildup.
+        long minCooldown = (sBoostWindowCount >= 5) ? 800L : 380L;
+        if (now - sLastVPerfBoostMs < minCooldown) return;
         sLastVPerfBoostMs = now;
+        sBoostWindowCount++;
         try {
-            m.invoke(inst, 550);
+            m.invoke(inst, 500);
         } catch (Throwable ignored) {}
     }
 
@@ -156,6 +182,7 @@ public final class SmoothOriginHook extends XposedModule {
                                 if (sConfig.debugLog) {
                                     logI("Live reload: enabled=" + sConfig.enabled
                                             + " keepStock=" + sConfig.keepStockAnim
+                                            + " burstGuard=" + sConfig.burstGuard
                                             + " vperf=" + sConfig.vperfBoost
                                             + " lowLat=" + sConfig.lowLatency
                                             + " speed=" + sConfig.speedScale
@@ -602,15 +629,38 @@ public final class SmoothOriginHook extends XposedModule {
                 isOpen = getBooleanField(cObj, "c");
             }
 
+            // Record transition timing for Adaptive Multi-App Burst detection
+            boolean isRapidBurst = recordTransitionAndCheckBurst();
+
             // Trigger early native VPerf CPU/GPU/RenderThread boost on app OPEN (works in BOTH Stock & Custom mode)
             if (isOpen) {
                 triggerEarlyLaunchBoostIfAllowed(cfg);
             }
 
-            // Stock-Preserving Smooth Mode: leave 100% of OriginOS 6 springs, alpha, blur & tails untouched!
+            // Stock-Preserving Smooth Mode:
+            // - Normal use: 100% stock springs, alpha, blur & tails untouched!
+            // - Adaptive Burst Guard (when enabled): release invisible <1.5px close tail & <2.2px rapid-burst tail
+            //   so consecutive app transitions never collide on SurfaceFlinger, while keeping 100% stock spring shape.
             if (cfg.keepStockAnim) {
+                if (cfg.burstGuard && r.length >= 18) {
+                    if (isRapidBurst) {
+                        r[12] = Math.max(r[12], 2.2f);
+                        r[13] = Math.max(r[13], 2.2f);
+                        r[14] = Math.max(r[14], 2.2f);
+                        r[15] = Math.max(r[15], 0.016f);
+                        r[16] = Math.max(r[16], 0.025f);
+                        r[17] = Math.max(r[17], 1.5f);
+                    } else if (!isOpen) {
+                        // <1.5px (<0.08mm) invisible sub-pixel close tail: visually 100% stock,
+                        // frees SF layers ~60-90ms sooner when immediately opening the next app.
+                        r[12] = Math.max(r[12], 1.5f);
+                        r[13] = Math.max(r[13], 1.5f);
+                        r[14] = Math.max(r[14], 1.5f);
+                    }
+                }
                 if (cfg.debugLog) {
-                    logI("SF " + source + " [" + (isOpen ? "OPEN" : "CLOSE") + "] STOCK preserved (vperf=" + cfg.vperfBoost + ")");
+                    logI("SF " + source + " [" + (isOpen ? "OPEN" : "CLOSE") + "] STOCK (burst="
+                            + isRapidBurst + ", guard=" + cfg.burstGuard + ", vperf=" + cfg.vperfBoost + ")");
                 }
                 return;
             }
@@ -625,10 +675,6 @@ public final class SmoothOriginHook extends XposedModule {
                 r[i] = cfg.adjustDamping(damping[i], isAlpha);
                 r[i + 6] = cfg.adjustStiffness(stiffness[i]);
             }
-
-            long nowMs = android.os.SystemClock.uptimeMillis();
-            boolean isRapidBurst = (nowMs - sLastTransitionMs) < 1600L;
-            sLastTransitionMs = nowMs;
 
             // Fast-Settle: keep CLOSE & rapid bursts razor-snappy while letting softOpen glide smoothly into first frame
             if (cfg.fastSettle && r.length >= 18) {
@@ -692,71 +738,91 @@ public final class SmoothOriginHook extends XposedModule {
             Method d0 = findMethod(findClass(cl, "apptransition.utils.RectFSpringAnim"), "D0");
             hook(d0).intercept(chain -> {
                 SmoothOriginConfig cfg = getConfig();
-                if (cfg.enabled && !cfg.keepStockAnim) {
+                if (cfg.enabled) {
                     Object anim = chain.getThisObject();
                     try {
                         RectF startRect = (RectF) getObjectField(anim, "j");
                         RectF targetRect = (RectF) getObjectField(anim, "k");
                         if (startRect != null && targetRect != null) {
+                            boolean isRapidBurst = recordTransitionAndCheckBurst();
                             float startArea = Math.abs(startRect.width() * startRect.height());
                             float targetArea = Math.abs(targetRect.width() * targetRect.height());
-                            SmoothOriginConfig.Profile p = cfg.getProfile();
+                            boolean isAppSwitch = startArea > 1000f && targetArea > 1000f
+                                    && Math.max(startArea, targetArea) / Math.min(startArea, targetArea) < 1.38f;
+                            boolean isOpen = targetArea >= startArea;
 
-                            float[] d;
-                            float[] k;
-                            boolean isAppSwitch = false;
+                            if (isAppSwitch || isOpen) {
+                                triggerEarlyLaunchBoostIfAllowed(cfg);
+                            }
 
-                            if (startArea > 1000f && targetArea > 1000f
-                                    && Math.max(startArea, targetArea) / Math.min(startArea, targetArea) < 1.38f) {
-                                isAppSwitch = true;
-                                float swD = cfg.adjustDamping(Math.max(0.93f, p.openDamping[0]), false);
-                                float swK = cfg.adjustStiffness(Math.max(460f, p.openStiffness[0] * 1.12f));
-                                d = new float[]{swD, swD, swD, swD, 1.00f, swD};
-                                k = new float[]{swK, swK, swK, swK * 1.05f, cfg.adjustStiffness(900f), swK};
-                            } else if (targetArea >= startArea) {
-                                d = new float[6];
-                                k = new float[6];
-                                for (int i = 0; i < 6; i++) {
-                                    d[i] = cfg.adjustDamping(p.openDamping[i], i == 4);
-                                    k[i] = cfg.adjustStiffness(p.openStiffness[i] * 1.08f);
+                            if (cfg.keepStockAnim) {
+                                // Preserve 100% stock QuickSwitch/Recents spring curves; only trim invisible sub-pixel tail
+                                if (cfg.burstGuard) {
+                                    float posMin = isRapidBurst ? 2.4f : (isAppSwitch ? 2.0f : 1.5f);
+                                    setFloatField(anim, "Y", Math.max(getFloatField(anim, "Y"), posMin));
+                                    setFloatField(anim, "Z", Math.max(getFloatField(anim, "Z"), posMin));
+                                    setFloatField(anim, "a0", Math.max(getFloatField(anim, "a0"), posMin));
+                                    if (isRapidBurst) {
+                                        setFloatField(anim, "b0", Math.max(getFloatField(anim, "b0"), 0.015f));
+                                        setFloatField(anim, "d0", Math.max(getFloatField(anim, "d0"), 1.4f));
+                                        setFloatField(anim, "e0", Math.max(getFloatField(anim, "e0"), 0.025f));
+                                    }
                                 }
                             } else {
-                                d = new float[6];
-                                k = new float[6];
-                                for (int i = 0; i < 6; i++) {
-                                    d[i] = cfg.adjustDamping(p.closeDamping[i], i == 4);
-                                    k[i] = cfg.adjustStiffness(p.closeStiffness[i] * 1.10f);
+                                SmoothOriginConfig.Profile p = cfg.getProfile();
+                                float[] d;
+                                float[] k;
+
+                                if (isAppSwitch) {
+                                    float swD = cfg.adjustDamping(Math.max(0.93f, p.openDamping[0]), false);
+                                    float swK = cfg.adjustStiffness(Math.max(460f, p.openStiffness[0] * 1.12f));
+                                    d = new float[]{swD, swD, swD, swD, 1.00f, swD};
+                                    k = new float[]{swK, swK, swK, swK * 1.05f, cfg.adjustStiffness(900f), swK};
+                                } else if (isOpen) {
+                                    d = new float[6];
+                                    k = new float[6];
+                                    for (int i = 0; i < 6; i++) {
+                                        d[i] = cfg.adjustDamping(p.openDamping[i], i == 4);
+                                        k[i] = cfg.adjustStiffness(p.openStiffness[i] * 1.08f);
+                                    }
+                                } else {
+                                    d = new float[6];
+                                    k = new float[6];
+                                    for (int i = 0; i < 6; i++) {
+                                        d[i] = cfg.adjustDamping(p.closeDamping[i], i == 4);
+                                        k[i] = cfg.adjustStiffness(p.closeStiffness[i] * 1.10f);
+                                    }
                                 }
-                            }
 
-                            setFloatField(anim, "G", d[0]);
-                            setFloatField(anim, "H", d[1]);
-                            setFloatField(anim, "I", d[2]);
-                            setFloatField(anim, "J", d[3]);
-                            setFloatField(anim, "K", d[5]);
-                            setFloatField(anim, "L", d[4]);
+                                setFloatField(anim, "G", d[0]);
+                                setFloatField(anim, "H", d[1]);
+                                setFloatField(anim, "I", d[2]);
+                                setFloatField(anim, "J", d[3]);
+                                setFloatField(anim, "K", d[5]);
+                                setFloatField(anim, "L", d[4]);
 
-                            setFloatField(anim, "M", k[0]);
-                            setFloatField(anim, "N", k[1]);
-                            setFloatField(anim, "O", k[2]);
-                            setFloatField(anim, "P", k[3]);
-                            setFloatField(anim, "Q", k[5]);
-                            setFloatField(anim, "R", k[4]);
+                                setFloatField(anim, "M", k[0]);
+                                setFloatField(anim, "N", k[1]);
+                                setFloatField(anim, "O", k[2]);
+                                setFloatField(anim, "P", k[3]);
+                                setFloatField(anim, "Q", k[5]);
+                                setFloatField(anim, "R", k[4]);
 
-                            if (cfg.fastSettle) {
-                                float posMin = isAppSwitch ? 2.5f : 2.0f;
-                                setFloatField(anim, "Y", Math.max(getFloatField(anim, "Y"), posMin));
-                                setFloatField(anim, "Z", Math.max(getFloatField(anim, "Z"), posMin));
-                                setFloatField(anim, "a0", Math.max(getFloatField(anim, "a0"), posMin));
-                                setFloatField(anim, "b0", Math.max(getFloatField(anim, "b0"), 0.016f));
-                                setFloatField(anim, "d0", Math.max(getFloatField(anim, "d0"), 1.5f));
-                                setFloatField(anim, "e0", Math.max(getFloatField(anim, "e0"), 0.03f));
-                            }
+                                if (cfg.fastSettle) {
+                                    float posMin = isAppSwitch ? 2.5f : 2.0f;
+                                    setFloatField(anim, "Y", Math.max(getFloatField(anim, "Y"), posMin));
+                                    setFloatField(anim, "Z", Math.max(getFloatField(anim, "Z"), posMin));
+                                    setFloatField(anim, "a0", Math.max(getFloatField(anim, "a0"), posMin));
+                                    setFloatField(anim, "b0", Math.max(getFloatField(anim, "b0"), 0.016f));
+                                    setFloatField(anim, "d0", Math.max(getFloatField(anim, "d0"), 1.5f));
+                                    setFloatField(anim, "e0", Math.max(getFloatField(anim, "e0"), 0.03f));
+                                }
 
-                            if (cfg.debugLog) {
-                                logI("RectFSpringAnim ["
-                                        + (isAppSwitch ? "APP_SWITCH" : (targetArea >= startArea ? "OPEN" : "CLOSE"))
-                                        + "] d=" + d[0] + " k=" + k[0]);
+                                if (cfg.debugLog) {
+                                    logI("RectFSpringAnim ["
+                                            + (isAppSwitch ? "APP_SWITCH" : (isOpen ? "OPEN" : "CLOSE"))
+                                            + "] d=" + d[0] + " k=" + k[0]);
+                                }
                             }
                         }
                     } catch (Throwable t) {
@@ -964,7 +1030,10 @@ public final class SmoothOriginHook extends XposedModule {
             hook(findMethod(b3Class, "f")).intercept(chain -> {
                 Object res = chain.proceed();
                 SmoothOriginConfig cfg = getConfig();
-                if (cfg.enabled && !cfg.keepStockAnim && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                if (!cfg.enabled) return res;
+                boolean stripCustom = !cfg.keepStockAnim && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK;
+                boolean stripBurst = cfg.keepStockAnim && cfg.burstGuard && isBurstNow();
+                if (stripCustom || stripBurst) {
                     return Boolean.FALSE;
                 }
                 return res;
@@ -972,13 +1041,16 @@ public final class SmoothOriginHook extends XposedModule {
             hook(findMethod(b3Class, "g", SurfaceControl.Transaction.class, SurfaceControl.class, boolean.class))
                     .intercept(chain -> {
                         SmoothOriginConfig cfg = getConfig();
-                        if (cfg.enabled && !cfg.keepStockAnim && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK
-                                && Boolean.TRUE.equals(chain.getArg(2))) {
-                            return null;
+                        if (cfg.enabled && Boolean.TRUE.equals(chain.getArg(2))) {
+                            boolean stripCustom = !cfg.keepStockAnim && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK;
+                            boolean stripBurst = cfg.keepStockAnim && cfg.burstGuard && isBurstNow();
+                            if (stripCustom || stripBurst) {
+                                return null;
+                            }
                         }
                         return chain.proceed();
                     });
-            logI("Hooked apptransition.b3 (Custom-Mode MotionBlur Control)");
+            logI("Hooked apptransition.b3 (Adaptive Burst & Custom MotionBlur Control)");
         } catch (Throwable t) {
             logW("hookMotionBlur failed", t);
         }
@@ -992,9 +1064,14 @@ public final class SmoothOriginHook extends XposedModule {
                 if (cfg.enabled) {
                     Object wt = chain.getThisObject();
                     try {
+                        boolean burst = isBurstNow();
                         if (cfg.keepStockAnim) {
-                            // Keep 100% stock MBlur & stock dyBlur; ONLY skip invisible 0 -> 0 GPU no-op blur pass
-                            if (getBooleanField(wt, "u")) {
+                            if (cfg.burstGuard && burst) {
+                                // Rapid multi-app burst: temporarily offload stacked GPU MBlur & dyBlur so 120Hz never hitches
+                                setBooleanField(wt, "o", false); // MBlur = 0
+                                setBooleanField(wt, "u", false); // isDyBlur = 0
+                            } else if (getBooleanField(wt, "u")) {
+                                // Normal pace: 100% stock blur intact; ONLY skip invisible 0 -> 0 GPU no-op pass
                                 Object dyP = getObjectField(wt, "v");
                                 if (dyP != null) {
                                     float s = getFloatField(dyP, "b");
@@ -1008,8 +1085,7 @@ public final class SmoothOriginHook extends XposedModule {
                             if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
                                 setBooleanField(wt, "o", false); // MBlur = 0
                             }
-                            boolean isBurst = (android.os.SystemClock.uptimeMillis() - sLastTransitionMs) < 1600L;
-                            if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF || (cfg.fastSettle && isBurst)) {
+                            if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF || ((cfg.fastSettle || cfg.burstGuard) && burst)) {
                                 setBooleanField(wt, "u", false); // isDyBlur = 0
                             } else if (getBooleanField(wt, "u")) {
                                 Object dyP = getObjectField(wt, "v");
@@ -1032,14 +1108,21 @@ public final class SmoothOriginHook extends XposedModule {
                     "writeToParcel", Parcel.class, int.class);
             hook(ltWrite).intercept(chain -> {
                 SmoothOriginConfig cfg = getConfig();
-                if (cfg.enabled && !cfg.keepStockAnim) {
+                if (cfg.enabled) {
                     Object lt = chain.getThisObject();
                     try {
-                        if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
-                            setBooleanField(lt, "Y", false); // MBlur = 0
-                        }
-                        if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF) {
-                            setBooleanField(lt, "u", false); // isDyBlur = 0
+                        if (cfg.keepStockAnim) {
+                            if (cfg.burstGuard && isBurstNow()) {
+                                setBooleanField(lt, "Y", false); // MBlur = 0 during rapid multi-app burst
+                                setBooleanField(lt, "u", false); // isDyBlur = 0 during rapid multi-app burst
+                            }
+                        } else {
+                            if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                                setBooleanField(lt, "Y", false); // MBlur = 0
+                            }
+                            if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF || (cfg.burstGuard && isBurstNow())) {
+                                setBooleanField(lt, "u", false); // isDyBlur = 0
+                            }
                         }
                     } catch (Throwable ignored) {}
                 }

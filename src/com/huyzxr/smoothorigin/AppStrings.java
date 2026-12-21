@@ -30,6 +30,8 @@ public final class AppStrings {
     public final String secSmooth;
     public final String keepStockTitle;
     public final String keepStockDesc;
+    public final String burstGuardTitle;
+    public final String burstGuardDesc;
     public final String vperfTitle;
     public final String vperfDesc;
     public final String lowLatTitle;
@@ -88,6 +90,7 @@ public final class AppStrings {
             String secAppearance, String themeLabel, String themeAuto, String themeLight, String themeDark,
             String langLabel, String langAuto,
             String secSmooth, String keepStockTitle, String keepStockDesc,
+            String burstGuardTitle, String burstGuardDesc,
             String vperfTitle, String vperfDesc, String lowLatTitle, String lowLatDesc,
             String secMotion, String speedTitle, String speedHint,
             String bounceTitle, String bounceHint, String bounceDefault, String bounceSoft, String bounceFirm,
@@ -115,6 +118,8 @@ public final class AppStrings {
         this.secSmooth = secSmooth;
         this.keepStockTitle = keepStockTitle;
         this.keepStockDesc = keepStockDesc;
+        this.burstGuardTitle = burstGuardTitle;
+        this.burstGuardDesc = burstGuardDesc;
         this.vperfTitle = vperfTitle;
         this.vperfDesc = vperfDesc;
         this.lowLatTitle = lowLatTitle;
@@ -174,9 +179,11 @@ public final class AppStrings {
             "Ngôn ngữ", "Tự động",
             "CHẾ ĐỘ MƯỢT 120HZ NGUYÊN BẢN",
             "Giữ nguyên hoạt ảnh gốc OriginOS",
-            "Bảo toàn 100% hiệu ứng đóng mở, lò xo, icon & độ mờ gốc — chỉ khóa 120Hz và tăng độ mượt",
+            "Bảo toàn 100% lò xo, icon & độ mờ gốc khi dùng bình thường — không cắt bớt hiệu ứng",
+            "Chống nghẽn khi mở nhiều app (Adaptive Burst)",
+            "Tự động xả tải GPU blur & nhả đuôi <2px khi đóng mở liên tiếp nhiều app, bình thường giữ nguyên 100% gốc",
             "Boost VPerf sớm khi mở app",
-            "Kích xung CPU/GPU gốc 550ms (nghỉ 850ms) giảm khựng Cold Start, không đổi hoạt ảnh",
+            "Kích xung CPU/GPU gốc 500ms ngay khi chạm/chuyển app giảm khựng Cold Start, chống quá nhiệt",
             "Giảm trễ khung hình cử chỉ (3 → 1 frame)",
             "Vuốt Home & chuyển app phản hồi sớm hơn ~16ms mà không cắt bớt hiệu ứng",
             "TÙY CHỈNH LÒ XO NÂNG CAO",
@@ -216,9 +223,11 @@ public final class AppStrings {
             "Language", "Auto",
             "STOCK-PRESERVING 120HZ ENGINE",
             "Keep Stock OriginOS Animations",
-            "100% preserves stock springs, icons & blur — only locks 120Hz and boosts smoothness",
+            "100% preserves stock springs, icons & blur during normal use — zero visual stripping",
+            "Adaptive Multi-App Burst Guard",
+            "Temporarily offloads stacked GPU blur & trims invisible <2px tails only during rapid multi-app switching",
             "Early VPerf App-Launch Boost",
-            "Triggers native 550ms CPU/GPU boost (850ms cooldown) to cut Cold Start stutter",
+            "Triggers native 500ms CPU/GPU boost on app open & rapid switching with thermal throttle protection",
             "Low-Latency Gesture Frames (3 → 1)",
             "Cuts ~16ms swipe deferral without trimming any visual animation",
             "CUSTOM SPRING TUNING",
@@ -258,9 +267,11 @@ public final class AppStrings {
             "语言", "自动",
             "原版动画 · 120Hz 丝滑引擎",
             "保留 OriginOS 原版动画",
-            "100% 保留系统原生弹簧、图标与模糊效果，仅锁定 120Hz 与底层提速",
+            "日常 100% 保留系统原生弹簧、图标与模糊效果，不阉割视觉动画",
+            "多应用连续切换防卡顿 (Adaptive Burst)",
+            "仅在连续快速打开/切换多个应用时临时释放叠加 GPU 模糊与 <2px 不可见尾帧，平时保持原版",
             "应用启动 VPerf 提前加速",
-            "点击应用立即触发原生 550ms CPU/GPU 加速（冷却 850ms），不改动动画",
+            "打开及快速切应用立即触发原生 500ms CPU/GPU 加速，带防过热节流保护",
             "降低手势延迟帧（3 → 1 帧）",
             "手势响应提前约 16ms，完整保留所有过渡特效",
             "高级弹簧物理调节",
@@ -300,9 +311,11 @@ public final class AppStrings {
             "Язык", "Авто",
             "ПЛАВНОСТЬ 120 ГЦ БЕЗ УРЕЗАНИЯ АНИМАЦИЙ",
             "Сохранить родные анимации OriginOS",
-            "100% сохраняет стоковые пружины, иконки и блюр — только лок 120 Гц и буст плавности",
+            "100% сохраняет стоковые пружины, иконки и блюр в обычном режиме без урезания эффектов",
+            "Анти-лаг при частых переключениях (Adaptive Burst)",
+            "Временно разгружает наложенный GPU-блюр и хвост <2px только при быстрой серии открытий/закрытий",
             "Ранний VPerf-буст запуска",
-            "Нативный буст CPU/GPU 550 мс (пауза 850 мс) убирает фризы холодного старта",
+            "Нативный буст CPU/GPU 500 мс при открытии и быстром переключении с защитой от перегрева",
             "Снижение задержки жестов (3 → 1 кадр)",
             "Отклик свайпов быстрее на ~16 мс без урезания визуальных эффектов",
             "РУЧНАЯ НАСТРОЙКА ПРУЖИН",

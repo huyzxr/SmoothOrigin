@@ -4,7 +4,7 @@
 
 <br/>
 
-[![Version](https://img.shields.io/badge/Version-2.1.0-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://github.com/huyzxr/SmoothOrigin/releases/latest)
+[![Version](https://img.shields.io/badge/Version-2.2.0-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://github.com/huyzxr/SmoothOrigin/releases/latest)
 [![Target](https://img.shields.io/badge/OriginOS%206-Android%2014--16-10B981?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
 [![Framework](https://img.shields.io/badge/libxposed-API%20102-6366F1?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
 [![Languages](https://img.shields.io/badge/Languages-VI%20%7C%20EN%20%7C%20%E4%B8%AD%E6%96%87%20%7C%20RU-F59E0B?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
@@ -20,14 +20,15 @@
 
 ## ✨ Tính năng nổi bật
 
-**SmoothOrigin v2.1.0** là module **libxposed API 102** siêu nhẹ (~65 KB, không quảng cáo, không chạy nền, **không còn cảnh báo `legacy` trên LSPosed đời mới**) dành cho `com.bbk.launcher2` trên **OriginOS 6** (vivo / iQOO). Mặc định ở chế độ **Giữ nguyên hoạt ảnh gốc OriginOS**, SmoothOrigin bảo toàn 100% nét đẹp lò xo, icon morph, độ mờ và Motion Blur gốc của máy nhưng tối ưu tầng 120Hz + VPerf + độ trễ khung hình để mọi thao tác đóng mở và chuyển app luôn trơn mượt.
+**SmoothOrigin v2.2.0** là module **libxposed API 102** siêu nhẹ (~70 KB, không quảng cáo, không chạy nền, **không còn cảnh báo `legacy` trên LSPosed đời mới**) dành cho `com.bbk.launcher2` trên **OriginOS 6** (vivo / iQOO). Kết hợp **Giữ nguyên hoạt ảnh gốc OriginOS** khi dùng bình thường + **Chống nghẽn đa app thích ứng (Adaptive Burst Guard)** khi đóng mở liên tiếp nhiều app, giúp máy vừa giữ trọn nét đẹp hoạt ảnh gốc vừa không bao giờ bị khựng.
 
 | Tính năng | Mô tả chi tiết |
 | :--- | :--- |
-| **✨ Giữ nguyên hoạt ảnh gốc (Mặc định)** | Bảo toàn 100% đường cong lò xo, icon morph, độ mờ nền và Motion Blur gốc OriginOS 6 — không cắt đuôi, không lược bớt hiệu ứng |
+| **✨ Giữ nguyên hoạt ảnh gốc (Mặc định)** | Khi dùng bình thường, bảo toàn 100% đường cong lò xo, icon morph, độ mờ nền và Motion Blur gốc OriginOS 6 |
+| **⚡ Chống nghẽn mở nhiều app (Adaptive Burst)** | Khi đóng mở liên tiếp nhiều app (`< 1.4s`), tự động xả tải GPU blur chồng chéo & nhả đuôi vô hình `<2px` giúp SurfaceFlinger luôn giữ trọn 120Hz |
 | **🆕 Chuẩn mới libxposed API 102** | Sử dụng `io.github.libxposed:api:102` + `RemotePreferences` + `XposedService` — hiển thị nhãn **`API 102`** và xóa sạch cảnh báo vàng `legacy` trong LSPosed |
 | **🔥 Khóa mượt 120Hz & Giảm trễ 3→1 frame** | Chặn hạ tần số quét về 60/90Hz trong `QuickstepFpsManager`/`RefreshRateUtils`, giảm `DeferFrameCount` từ `3 → 1` frame giúp vuốt nhạy hơn ~16ms |
-| **🚀 Boost VPerf sớm khi mở app** | Gọi `QuickstepVPerfProxy.boostAsync(550)` (cooldown 850ms) ngay khoảnh khắc chạm mở app giúp giảm khựng Cold Start mà không đổi hoạt ảnh |
+| **🚀 Boost VPerf thông minh khi mở/chuyển app** | Gọi `QuickstepVPerfProxy.boostAsync(500)` ngay lúc chạm mở hoặc chuyển app nhanh (cooldown thích ứng 380ms/800ms chống quá nhiệt) |
 | **🎛️ Tùy chỉnh lò xo nâng cao (Tùy chọn)** | Tắt công tắc *Giữ nguyên hoạt ảnh gốc* để mở khóa toàn bộ thanh chỉnh tốc độ, độ êm lò xo, thu phóng hình nền, Fast-Settle và chế độ mờ |
 | **🔄 Đồng bộ Quick Switch & Đa nhiệm** | Tối ưu đồng thời SurfaceFlinger native (`_V_NRTransition`), Java `RectFSpringAnim`, `AnimationArgProvider` và `multiple.open/close` |
 | **🛡️ Vá lỗi kẹt 2000ms & Alpha** | Chặn lỗi treo watchdog `dyBlur` 2000ms và khóa damping `alpha >= 1.00` ngăn spam lỗi `invalid alpha` |
@@ -49,7 +50,7 @@ flowchart LR
     H1 & H2 & H3 & H4 --> SF["OriginOS 6 SurfaceFlinger<br/>Silky 120Hz Output"]
 ```
 
-### Thông số vật lý (Chế độ Tùy chỉnh nâng cao · v2.1.0)
+### Thông số vật lý (Chế độ Tùy chỉnh nâng cao · v2.2.0)
 
 | Thành phần | Damping Ratio (`d`) | Stiffness (`k`) | Ghi chú |
 | :--- | :---: | :---: | :--- |
@@ -67,7 +68,7 @@ flowchart LR
 > [!IMPORTANT]
 > Yêu cầu máy **vivo / iQOO chạy OriginOS 6** (Android 14–16) đã root và cài **LSPosed hỗ trợ libxposed API 101/102** (Zygisk / ZygiskSU).
 
-1. Tải tệp **`SmoothOrigin-v2.1.0.apk`** tại trang [**Releases**](https://github.com/huyzxr/SmoothOrigin/releases/latest) và cài đặt như ứng dụng bình thường.
+1. Tải tệp **`SmoothOrigin-v2.2.0.apk`** tại trang [**Releases**](https://github.com/huyzxr/SmoothOrigin/releases/latest) và cài đặt như ứng dụng bình thường.
 2. Mở **LSPosed Manager** → chọn mục **Mô-đun** → bật **SmoothOrigin**.
 3. Trong danh sách phạm vi (Scope), tích chọn **Trình khởi chạy hệ thống** (`com.bbk.launcher2`).
 4. Buộc dừng `com.bbk.launcher2` (hoặc khởi động lại máy).
@@ -90,7 +91,7 @@ cd SmoothOrigin
 bash build.sh
 ```
 
-File đầu ra đã ký v3 và căn chỉnh 4-byte (`resources.arsc` chuẩn Android 11–16) sẽ nằm tại `SmoothOrigin-v2.1.0.apk`.
+File đầu ra đã ký v3 và căn chỉnh 4-byte (`resources.arsc` chuẩn Android 11–16) sẽ nằm tại `SmoothOrigin-v2.2.0.apk`.
 
 ---
 

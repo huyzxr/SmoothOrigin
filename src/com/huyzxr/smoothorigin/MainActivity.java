@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
 
     private Switch mMasterSwitch;
     private Switch mKeepStockSwitch;
+    private Switch mBurstGuardSwitch;
     private Switch mVperfSwitch;
     private Switch mLowLatSwitch;
     private SeekBar mSpeedBar;
@@ -249,7 +250,7 @@ public class MainActivity extends Activity {
         headerRow.addView(headerCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView verPill = new TextView(this);
-        verPill.setText("v2.1.0");
+        verPill.setText("v2.2.0");
         verPill.setTextColor(mAccent);
         verPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         verPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -365,6 +366,8 @@ public class MainActivity extends Activity {
         cardSmooth.addView(makeSectionTitle(mStr.secSmooth));
 
         mKeepStockSwitch = addSwitchRow(cardSmooth, mStr.keepStockTitle, mStr.keepStockDesc, false);
+        addDivider(cardSmooth);
+        mBurstGuardSwitch = addSwitchRow(cardSmooth, mStr.burstGuardTitle, mStr.burstGuardDesc, true);
         addDivider(cardSmooth);
         mVperfSwitch = addSwitchRow(cardSmooth, mStr.vperfTitle, mStr.vperfDesc, true);
         addDivider(cardSmooth);
@@ -651,6 +654,7 @@ public class MainActivity extends Activity {
         mUpdatingUi = true;
         mMasterSwitch.setChecked(mConfig.enabled);
         mKeepStockSwitch.setChecked(mConfig.keepStockAnim);
+        mBurstGuardSwitch.setChecked(mConfig.burstGuard);
         mVperfSwitch.setChecked(mConfig.vperfBoost);
         mLowLatSwitch.setChecked(mConfig.lowLatency);
         if (mSpeedBar != null) mSpeedBar.setProgress(Math.round((mConfig.speedScale - 0.50f) * 100f));
@@ -736,6 +740,12 @@ public class MainActivity extends Activity {
             saveAndBroadcast(false);
             buildUi();
             loadRealtimeGithubProfile(GITHUB_USER);
+        });
+
+        mBurstGuardSwitch.setOnCheckedChangeListener((v, checked) -> {
+            if (mUpdatingUi) return;
+            mConfig.burstGuard = checked;
+            saveAndBroadcast(false);
         });
 
         mVperfSwitch.setOnCheckedChangeListener((v, checked) -> {

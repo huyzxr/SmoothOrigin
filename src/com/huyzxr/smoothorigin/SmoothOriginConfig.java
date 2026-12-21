@@ -17,7 +17,8 @@ public final class SmoothOriginConfig {
 
     public static final String KEY_ENABLED = "enabled";
     public static final String KEY_KEEP_STOCK_ANIM = "keep_stock_anim"; // 100% stock OriginOS animations + 120Hz smooth engine
-    public static final String KEY_VPERF_BOOST = "vperf_boost";         // native QuickstepVPerfProxy 550ms early boost
+    public static final String KEY_BURST_GUARD = "burst_guard";         // adaptive anti-hitch during rapid multi-app switching
+    public static final String KEY_VPERF_BOOST = "vperf_boost";         // native QuickstepVPerfProxy early boost
     public static final String KEY_LOW_LATENCY = "low_latency";         // DeferFrame 3 -> 1 frame without trimming visuals
     public static final String KEY_SPEED = "speed_scale";               // 0.50f .. 1.80f (custom mode)
     public static final String KEY_BOUNCE = "bounce_offset";            // -0.10f .. +0.10f (custom mode)
@@ -31,6 +32,7 @@ public final class SmoothOriginConfig {
 
     public boolean enabled = true;
     public boolean keepStockAnim = true;
+    public boolean burstGuard = true;
     public boolean vperfBoost = true;
     public boolean lowLatency = true;
     public float speedScale = 1.00f;
@@ -183,6 +185,7 @@ public final class SmoothOriginConfig {
     public void resetDefaults() {
         enabled = true;
         keepStockAnim = true;
+        burstGuard = true;
         vperfBoost = true;
         lowLatency = true;
         speedScale = 1.00f;
@@ -197,6 +200,7 @@ public final class SmoothOriginConfig {
         if (prefs == null) return;
         enabled = prefs.getBoolean(KEY_ENABLED, true);
         keepStockAnim = prefs.getBoolean(KEY_KEEP_STOCK_ANIM, true);
+        burstGuard = prefs.getBoolean(KEY_BURST_GUARD, true);
         vperfBoost = prefs.getBoolean(KEY_VPERF_BOOST, true);
         lowLatency = prefs.getBoolean(KEY_LOW_LATENCY, true);
         speedScale = clamp(prefs.getFloat(KEY_SPEED, 1.00f), 0.50f, 1.80f);
@@ -215,6 +219,7 @@ public final class SmoothOriginConfig {
         prefs.edit()
                 .putBoolean(KEY_ENABLED, enabled)
                 .putBoolean(KEY_KEEP_STOCK_ANIM, keepStockAnim)
+                .putBoolean(KEY_BURST_GUARD, burstGuard)
                 .putBoolean(KEY_VPERF_BOOST, vperfBoost)
                 .putBoolean(KEY_LOW_LATENCY, lowLatency)
                 .putFloat(KEY_SPEED, speedScale)
@@ -232,6 +237,7 @@ public final class SmoothOriginConfig {
     public void writeToIntent(Intent intent) {
         intent.putExtra(KEY_ENABLED, enabled);
         intent.putExtra(KEY_KEEP_STOCK_ANIM, keepStockAnim);
+        intent.putExtra(KEY_BURST_GUARD, burstGuard);
         intent.putExtra(KEY_VPERF_BOOST, vperfBoost);
         intent.putExtra(KEY_LOW_LATENCY, lowLatency);
         intent.putExtra(KEY_SPEED, speedScale);
@@ -247,6 +253,7 @@ public final class SmoothOriginConfig {
         if (intent == null) return;
         enabled = intent.getBooleanExtra(KEY_ENABLED, enabled);
         keepStockAnim = intent.getBooleanExtra(KEY_KEEP_STOCK_ANIM, keepStockAnim);
+        burstGuard = intent.getBooleanExtra(KEY_BURST_GUARD, burstGuard);
         vperfBoost = intent.getBooleanExtra(KEY_VPERF_BOOST, vperfBoost);
         lowLatency = intent.getBooleanExtra(KEY_LOW_LATENCY, lowLatency);
         speedScale = clamp(intent.getFloatExtra(KEY_SPEED, speedScale), 0.50f, 1.80f);
