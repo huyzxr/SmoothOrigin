@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B14"/>
+      <stop offset="50%" stop-color="#0B1324"/>
+      <stop offset="100%" stop-color="#081C2E"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="22%" cy="30%" r="48%">
+      <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="82%" cy="72%" r="45%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.15"/>
+      <stop offset="45%" stop-color="#0EA5E9" stop-opacity="0.95"/>
+      <stop offset="80%" stop-color="#818CF8" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="iconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#7DD3FC"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark card background -->
+  <rect width="1200" height="340" rx="28" fill="url(#bg)"/>
+  <rect width="1200" height="340" rx="28" fill="url(#glow1)"/>
+  <rect width="1200" height="340" rx="28" fill="url(#glow2)"/>
+  <rect x="1.5" y="1.5" width="1197" height="337" rx="27" fill="none" stroke="#38BDF8" stroke-opacity="0.22" stroke-width="1.5"/>
+
+  <!-- Subtle background grid -->
+  <g stroke="#94A3B8" stroke-opacity="0.06" stroke-width="1">
+    <line x1="0" y1="85" x2="1200" y2="85"/>
+    <line x1="0" y1="170" x2="1200" y2="170"/>
+    <line x1="0" y1="255" x2="1200" y2="255"/>
+    <line x1="240" y1="0" x2="240" y2="340"/>
+    <line x1="480" y1="0" x2="480" y2="340"/>
+    <line x1="720" y1="0" x2="720" y2="340"/>
+    <line x1="960" y1="0" x2="960" y2="340"/>
+  </g>
+
+  <!-- Decorative 120Hz Spring Physics Curves on the right -->
+  <g fill="none">
+    <path d="M 650 265 C 745 265, 765 92, 875 92 C 955 92, 985 165, 1140 148"
+          stroke="url(#waveGrad)" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M 650 265 C 760 265, 785 130, 900 130 C 980 130, 1010 175, 1140 165"
+          stroke="#38BDF8" stroke-opacity="0.28" stroke-width="2" stroke-dasharray="6 6" stroke-linecap="round"/>
+    <circle cx="875" cy="92" r="7" fill="#38BDF8"/>
+    <circle cx="875" cy="92" r="16" fill="#38BDF8" fill-opacity="0.18"/>
+    <circle cx="1140" cy="148" r="6" fill="#34D399"/>
+    <circle cx="1140" cy="148" r="14" fill="#34D399" fill-opacity="0.18"/>
+  </g>
+
+  <!-- Floating glass mini-card preview on right -->
+  <g transform="translate(865, 200)">
+    <rect width="265" height="92" rx="18" fill="#0F172A" fill-opacity="0.72" stroke="#38BDF8" stroke-opacity="0.28" stroke-width="1"/>
+    <text x="20" y="30" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">SURFACEFLINGER 120Hz</text>
+    <text x="20" y="53" fill="#E2E8F0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">damping: 0.93 · k: 440</text>
+    <text x="20" y="75" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">● Fast-Settle · Zero Hitch</text>
+  </g>
+
+  <!-- App Icon -->
+  <g transform="translate(72, 96)">
+    <rect width="128" height="128" rx="32" fill="url(#iconGrad)"/>
+    <rect x="22" y="28" width="84" height="60" rx="14" fill="#FFFFFF" fill-opacity="0.22"/>
+    <path d="M 30 86 C 42 86, 45 40, 64 40 C 78 40, 81 64, 98 50"
+          fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="98" cy="50" r="7" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Brand Title & Subtitle -->
+  <g transform="translate(232, 134)">
+    <text x="0" y="0" fill="url(#titleGrad)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="56" font-weight="800" letter-spacing="-1">SmoothOrigin</text>
+    <text x="2" y="38" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="500">120Hz Silky-Smooth App Transitions for OriginOS 6</text>
+
+    <!-- Feature pills -->
+    <g transform="translate(0, 62)">
+      <rect width="132" height="30" rx="15" fill="#0EA5E9" fill-opacity="0.18" stroke="#38BDF8" stroke-opacity="0.45"/>
+      <text x="66" y="20" text-anchor="middle" fill="#7DD3FC" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">LSPosed API 82+</text>
+
+      <rect x="144" width="128" height="30" rx="15" fill="#10B981" fill-opacity="0.16" stroke="#34D399" stroke-opacity="0.45"/>
+      <text x="208" y="20" text-anchor="middle" fill="#6EE7B7" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Zero Disk I/O</text>
+
+      <rect x="284" width="128" height="30" rx="15" fill="#6366F1" fill-opacity="0.18" stroke="#818CF8" stroke-opacity="0.45"/>
+      <text x="348" y="20" text-anchor="middle" fill="#C7D2FE" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Fast-Settle 120Hz</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,208 @@
+package com.huyzxr.smoothorigin;
+
+import android.content.Intent;
+import android.content.SharedPreferences;
+
+public final class SmoothOriginConfig {
+    public static final String PREFS_NAME = "smooth_origin_prefs";
+    public static final String ACTION_RELOAD = "com.huyzxr.smoothorigin.ACTION_RELOAD";
+
+    public static final int BLUR_OFF = 0;
+    public static final int BLUR_SUBTLE = 1;
+    public static final int BLUR_STOCK = 2;
+
+    public static final String KEY_ENABLED = "enabled";
+    public static final String KEY_SPEED = "speed_scale";       // 0.50f .. 1.80f
+    public static final String KEY_BOUNCE = "bounce_offset";    // -0.10f .. +0.10f
+    public static final String KEY_WP_ZOOM = "wallpaper_zoom";  // 1.00f .. 1.15f
+    public static final String KEY_BLUR_MODE = "blur_mode";     // 0=off, 1=subtle, 2=stock
+    public static final String KEY_FAST_SETTLE = "fast_settle"; // smooth interruptible quick-switch
+    public static final String KEY_DEBUG_LOG = "debug_log";
+
+    public boolean enabled = true;
+    public float speedScale = 1.00f;
+    public float bounceOffset = 0.00f;
+    public float wallpaperZoom = PROFILE_SMOOTH.defaultWallpaperZoom;
+    public int blurMode = BLUR_SUBTLE;
+    public boolean fastSettle = true;
+    public boolean debugLog = false;
+
+    public static final class Profile {
+        // Open app: [centX, centY, width, heightCP, alpha, radius]
+        public final float[] openDamping;
+        public final float[] openStiffness;
+        public final long openAlphaDelayMs;
+        public final long openHeightDelayMs;
+
+        // Close app: [centX, centY, width, heightCP, alpha, radius]
+        public final float[] closeDamping;
+        public final float[] closeStiffness;
+        public final long closeAlphaDelayMs;
+        public final long closeHeightDelayMs;
+        public final float closeAlphaStartRatio;
+        public final float closeAlphaEndRatio;
+        public final float springBackDecayRatio;
+
+        // Wallpaper & Home screen scale
+        public final float openWpDamping;
+        public final float openWpStiffness;
+        public final float closeWpDamping;
+        public final float closeWpStiffness;
+        public final float openLauncherDamping;
+        public final float openLauncherStiffness;
+        public final float closeLauncherDamping;
+        public final float closeLauncherStiffness;
+        public final float defaultWallpaperZoom;
+        public final float homeIconEndScale;
+        public final float subtleBlurRadius;
+
+        // Gesture / Recents AnimationArgProvider
+        public final int argScaleStiffness;
+        public final float argScaleDamping;
+        public final int argReturnStiffnessX;
+        public final float argReturnDampingX;
+        public final int argReturnStiffnessY;
+        public final float argReturnDampingY;
+        public final float argFlingFriction;
+
+        public Profile(
+                float[] openDamping, float[] openStiffness, long openAlphaDelayMs, long openHeightDelayMs,
+                float[] closeDamping, float[] closeStiffness, long closeAlphaDelayMs, long closeHeightDelayMs,
+                float closeAlphaStartRatio, float closeAlphaEndRatio, float springBackDecayRatio,
+                float openWpDamping, float openWpStiffness, float closeWpDamping, float closeWpStiffness,
+                float openLauncherDamping, float openLauncherStiffness, float closeLauncherDamping, float closeLauncherStiffness,
+                float defaultWallpaperZoom, float homeIconEndScale, float subtleBlurRadius,
+                int argScaleStiffness, float argScaleDamping,
+                int argReturnStiffnessX, float argReturnDampingX,
+                int argReturnStiffnessY, float argReturnDampingY,
+                float argFlingFriction) {
+            this.openDamping = openDamping;
+            this.openStiffness = openStiffness;
+            this.openAlphaDelayMs = openAlphaDelayMs;
+            this.openHeightDelayMs = openHeightDelayMs;
+            this.closeDamping = closeDamping;
+            this.closeStiffness = closeStiffness;
+            this.closeAlphaDelayMs = closeAlphaDelayMs;
+            this.closeHeightDelayMs = closeHeightDelayMs;
+            this.closeAlphaStartRatio = closeAlphaStartRatio;
+            this.closeAlphaEndRatio = closeAlphaEndRatio;
+            this.springBackDecayRatio = springBackDecayRatio;
+            this.openWpDamping = openWpDamping;
+            this.openWpStiffness = openWpStiffness;
+            this.closeWpDamping = closeWpDamping;
+            this.closeWpStiffness = closeWpStiffness;
+            this.openLauncherDamping = openLauncherDamping;
+            this.openLauncherStiffness = openLauncherStiffness;
+            this.closeLauncherDamping = closeLauncherDamping;
+            this.closeLauncherStiffness = closeLauncherStiffness;
+            this.defaultWallpaperZoom = defaultWallpaperZoom;
+            this.homeIconEndScale = homeIconEndScale;
+            this.subtleBlurRadius = subtleBlurRadius;
+            this.argScaleStiffness = argScaleStiffness;
+            this.argScaleDamping = argScaleDamping;
+            this.argReturnStiffnessX = argReturnStiffnessX;
+            this.argReturnDampingX = argReturnDampingX;
+            this.argReturnStiffnessY = argReturnStiffnessY;
+            this.argReturnDampingY = argReturnDampingY;
+            this.argFlingFriction = argFlingFriction;
+        }
+    }
+
+    // Silky 120Hz OriginOS 6 Smooth Profile:
+    // Near-critically damped springs (zero wobble/overshoot), crisp responsive stiffness,
+    // instant alpha handoff, light wallpaper depth, and clean interruptible quick-switch.
+    public static final Profile PROFILE_SMOOTH = new Profile(
+            new float[]{0.93f, 0.93f, 0.94f, 0.95f, 1.00f, 0.94f},
+            new float[]{440f,  440f,  420f,  460f,  950f,  430f},
+            0L, 0L,
+            new float[]{0.91f, 0.90f, 0.92f, 0.93f, 1.00f, 0.92f},
+            new float[]{360f,  345f,  385f,  420f,  520f,  390f},
+            18L, 0L,
+            0.42f, 0.94f, 2.60f,
+            0.98f, 310f, 0.98f, 295f,
+            0.97f, 350f, 0.96f, 325f,
+            1.05f, 0.94f, 24f,
+            360, 0.92f, 360, 0.91f, 345, 0.90f, 4.6f
+    );
+
+    public Profile getProfile() {
+        return PROFILE_SMOOTH;
+    }
+
+    public float adjustDamping(float baseDamping, boolean isAlpha) {
+        if (isAlpha) {
+            // Alpha MUST be critically damped (>= 1.0) so it never overshoots outside [0, 1]
+            return clamp(Math.max(1.00f, baseDamping), 1.00f, 1.15f);
+        }
+        return clamp(baseDamping + bounceOffset, 0.72f, 1.20f);
+    }
+
+    // Spring natural frequency w = sqrt(stiffness), so speed multiplier v scales stiffness by v^2
+    public float adjustStiffness(float baseStiffness) {
+        float mult = speedScale * speedScale;
+        return clamp(baseStiffness * mult, 120f, 2400f);
+    }
+
+    public long adjustDelay(long baseDelayMs) {
+        if (baseDelayMs <= 0L) return 0L;
+        return Math.max(0L, Math.round(baseDelayMs / Math.max(0.5f, speedScale)));
+    }
+
+    public void resetDefaults() {
+        enabled = true;
+        speedScale = 1.00f;
+        bounceOffset = 0.00f;
+        wallpaperZoom = PROFILE_SMOOTH.defaultWallpaperZoom;
+        blurMode = BLUR_SUBTLE;
+        fastSettle = true;
+    }
+
+    public void loadFromPrefs(SharedPreferences prefs) {
+        if (prefs == null) return;
+        enabled = prefs.getBoolean(KEY_ENABLED, true);
+        speedScale = clamp(prefs.getFloat(KEY_SPEED, 1.00f), 0.50f, 1.80f);
+        bounceOffset = clamp(prefs.getFloat(KEY_BOUNCE, 0.00f), -0.10f, 0.10f);
+        wallpaperZoom = clamp(prefs.getFloat(KEY_WP_ZOOM, PROFILE_SMOOTH.defaultWallpaperZoom), 1.00f, 1.15f);
+        blurMode = prefs.getInt(KEY_BLUR_MODE, BLUR_SUBTLE);
+        fastSettle = prefs.getBoolean(KEY_FAST_SETTLE, true);
+        debugLog = prefs.getBoolean(KEY_DEBUG_LOG, false);
+    }
+
+    public void saveToPrefs(SharedPreferences prefs) {
+        if (prefs == null) return;
+        prefs.edit()
+                .putBoolean(KEY_ENABLED, enabled)
+                .putFloat(KEY_SPEED, speedScale)
+                .putFloat(KEY_BOUNCE, bounceOffset)
+                .putFloat(KEY_WP_ZOOM, wallpaperZoom)
+                .putInt(KEY_BLUR_MODE, blurMode)
+                .putBoolean(KEY_FAST_SETTLE, fastSettle)
+                .putBoolean(KEY_DEBUG_LOG, debugLog)
+                .apply();
+    }
+
+    public void writeToIntent(Intent intent) {
+        intent.putExtra(KEY_ENABLED, enabled);
+        intent.putExtra(KEY_SPEED, speedScale);
+        intent.putExtra(KEY_BOUNCE, bounceOffset);
+        intent.putExtra(KEY_WP_ZOOM, wallpaperZoom);
+        intent.putExtra(KEY_BLUR_MODE, blurMode);
+        intent.putExtra(KEY_FAST_SETTLE, fastSettle);
+        intent.putExtra(KEY_DEBUG_LOG, debugLog);
+    }
+
+    public void readFromIntent(Intent intent) {
+        if (intent == null) return;
+        enabled = intent.getBooleanExtra(KEY_ENABLED, enabled);
+        speedScale = clamp(intent.getFloatExtra(KEY_SPEED, speedScale), 0.50f, 1.80f);
+        bounceOffset = clamp(intent.getFloatExtra(KEY_BOUNCE, bounceOffset), -0.10f, 0.10f);
+        wallpaperZoom = clamp(intent.getFloatExtra(KEY_WP_ZOOM, wallpaperZoom), 1.00f, 1.15f);
+        blurMode = intent.getIntExtra(KEY_BLUR_MODE, blurMode);
+        fastSettle = intent.getBooleanExtra(KEY_FAST_SETTLE, fastSettle);
+        debugLog = intent.getBooleanExtra(KEY_DEBUG_LOG, debugLog);
+    }
+
+    public static float clamp(float v, float min, float max) {
+        return Math.max(min, Math.min(max, v));
+    }
+}
