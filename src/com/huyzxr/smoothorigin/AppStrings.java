@@ -39,6 +39,8 @@ public final class AppStrings {
     public final String zoomHint;
     public final String fastTitle;
     public final String fastDesc;
+    public final String softOpenTitle;
+    public final String softOpenDesc;
 
     public final String secBlur;
     public final String blurOff;
@@ -63,7 +65,11 @@ public final class AppStrings {
 
     public final String btnReset;
     public final String btnApply;
+    public final String btnForceStop;
     public final String toastApplied;
+    public final String toastRestarting;
+    public final String toastRestarted;
+    public final String toastFallbackSettings;
 
     private AppStrings(
             String subtitle, String statusActive, String statusInactive,
@@ -73,11 +79,13 @@ public final class AppStrings {
             String secMotion, String speedTitle, String speedHint,
             String bounceTitle, String bounceHint, String bounceDefault, String bounceSoft, String bounceFirm,
             String zoomTitle, String zoomHint, String fastTitle, String fastDesc,
+            String softOpenTitle, String softOpenDesc,
             String secBlur, String blurOff, String blurSubtle, String blurStock, String blurHint,
             String secTelemetry, String statOpen, String statClose, String statHome, String statState,
             String stateOnFast, String stateOnStd, String stateOff, String debugLabel,
             String secAuthor, String authorDefaultBio, String btnSource, String btnReleases,
-            String btnReset, String btnApply, String toastApplied) {
+            String btnReset, String btnApply, String btnForceStop,
+            String toastApplied, String toastRestarting, String toastRestarted, String toastFallbackSettings) {
         this.subtitle = subtitle;
         this.statusActive = statusActive;
         this.statusInactive = statusInactive;
@@ -102,6 +110,8 @@ public final class AppStrings {
         this.zoomHint = zoomHint;
         this.fastTitle = fastTitle;
         this.fastDesc = fastDesc;
+        this.softOpenTitle = softOpenTitle;
+        this.softOpenDesc = softOpenDesc;
         this.secBlur = secBlur;
         this.blurOff = blurOff;
         this.blurSubtle = blurSubtle;
@@ -122,7 +132,11 @@ public final class AppStrings {
         this.btnReleases = btnReleases;
         this.btnReset = btnReset;
         this.btnApply = btnApply;
+        this.btnForceStop = btnForceStop;
         this.toastApplied = toastApplied;
+        this.toastRestarting = toastRestarting;
+        this.toastRestarted = toastRestarted;
+        this.toastFallbackSettings = toastFallbackSettings;
     }
 
     private static final AppStrings VI = new AppStrings(
@@ -140,6 +154,8 @@ public final class AppStrings {
             "Thu phóng hình nền", "1.00x (Tắt) → 1.15x",
             "Chuyển app nhanh không khựng",
             "Cắt đuôi trễ dưới 1px & đồng bộ Quick Switch / Đa nhiệm",
+            "Mở app êm & Boost VPerf (Che trễ Cold Start)",
+            "Kéo lướt pha mở ~320ms & kích xung CPU/GPU sớm cho app nặng",
             "HIỆU ỨNG MỜ KHI CHUYỂN APP",
             "Tắt mờ", "Nhẹ & mượt", "Gốc",
             "Khuyên dùng “Nhẹ & mượt” hoặc “Tắt mờ” để tối ưu độ mượt 120Hz",
@@ -150,8 +166,11 @@ public final class AppStrings {
             "TÁC GIẢ & MÃ NGUỒN",
             "Nhà phát triển SmoothOrigin · GitHub",
             "Mã nguồn GitHub", "Bản phát hành",
-            "Đặt mặc định", "Áp dụng ngay",
-            "Đã áp dụng SmoothOrigin!"
+            "Đặt mặc định", "Áp dụng ngay", "Buộc dừng & khởi động lại Launcher",
+            "Đã áp dụng SmoothOrigin!",
+            "Đang buộc dừng Launcher...",
+            "Đã khởi động lại Launcher!",
+            "Chưa cấp Root — Đã mở Cài đặt Launcher để buộc dừng"
     );
 
     private static final AppStrings EN = new AppStrings(
@@ -169,6 +188,8 @@ public final class AppStrings {
             "Wallpaper Zoom", "1.00x (Off) → 1.15x",
             "Fast-Settle Quick Switch",
             "Trim sub-pixel tail & sync Quick Switch / Recents",
+            "Soft-Open & Early VPerf Boost",
+            "Silky open glide (~320ms) + instant CPU/GPU boost for heavy apps",
             "TRANSITION BLUR",
             "Off", "Subtle", "Stock",
             "Use “Subtle” or “Off” for maximum 120Hz smoothness",
@@ -179,8 +200,11 @@ public final class AppStrings {
             "AUTHOR & SOURCE",
             "SmoothOrigin Developer · GitHub",
             "Source Code", "Releases",
-            "Reset Default", "Apply Now",
-            "SmoothOrigin applied!"
+            "Reset Default", "Apply Now", "Force Stop & Restart Launcher",
+            "SmoothOrigin applied!",
+            "Restarting Launcher...",
+            "Launcher restarted!",
+            "No Root — Opened Launcher App Info"
     );
 
     private static final AppStrings ZH = new AppStrings(
@@ -198,6 +222,8 @@ public final class AppStrings {
             "壁纸缩放", "1.00x (关闭) → 1.15x",
             "快速切换防卡顿 (Fast-Settle)",
             "消除亚像素尾帧延迟并同步手势与多任务",
+            "柔和冷启动 & VPerf 提前加速",
+            "丝滑打开过渡（约 320ms）并提前触发 CPU/GPU 加速，遮盖重应用加载卡顿",
             "切换模糊效果",
             "关闭模糊", "轻量柔和", "系统默认",
             "推荐选择“轻量柔和”或“关闭模糊”以获得最佳 120Hz 流畅度",
@@ -208,8 +234,11 @@ public final class AppStrings {
             "作者与开源地址",
             "SmoothOrigin 开发者 · GitHub",
             "GitHub 源码", "最新版本",
-            "恢复默认", "立即应用",
-            "已应用 SmoothOrigin 设置！"
+            "恢复默认", "立即应用", "强行停止并重启桌面",
+            "已应用 SmoothOrigin 设置！",
+            "正在重启桌面...",
+            "桌面已重启！",
+            "未授予 Root — 已打开桌面应用信息"
     );
 
     private static final AppStrings RU = new AppStrings(
@@ -227,6 +256,8 @@ public final class AppStrings {
             "Зум обоев", "1.00x (Выкл) → 1.15x",
             "Быстрое переключение (Fast-Settle)",
             "Убирает задержку хвоста <1px в Quick Switch и Недавних",
+            "Мягкий запуск + VPerf Boost",
+            "Плавное открытие (~320 мс) + ранний буст CPU/GPU для тяжёлых приложений",
             "РАЗМЫТИЕ ПРИ ПЕРЕХОДЕ",
             "Выкл", "Лёгкое", "Сток",
             "Рекомендуется «Лёгкое» или «Выкл» для максимальной плавности 120 Гц",
@@ -237,8 +268,11 @@ public final class AppStrings {
             "АВТОР И ИСХОДНЫЙ КОД",
             "Разработчик SmoothOrigin · GitHub",
             "Код на GitHub", "Релизы",
-            "Сбросить", "Применить",
-            "Настройки SmoothOrigin применены!"
+            "Сбросить", "Применить", "Перезапустить лаунчер",
+            "Настройки SmoothOrigin применены!",
+            "Перезапуск лаунчера...",
+            "Лаунчер перезапущен!",
+            "Нет Root — открыты настройки лаунчера"
     );
 
     public static AppStrings resolve(int langPref) {

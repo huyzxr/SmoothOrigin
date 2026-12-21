@@ -19,6 +19,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -57,6 +58,7 @@ public class MainActivity extends Activity {
     private SeekBar mBounceBar;
     private SeekBar mZoomBar;
     private Switch mFastSettleSwitch;
+    private Switch mSoftOpenSwitch;
     private Switch mDebugSwitch;
 
     private TextView mSpeedValue;
@@ -172,7 +174,7 @@ public class MainActivity extends Activity {
         headerRow.addView(headerCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView verPill = new TextView(this);
-        verPill.setText("v1.2.0");
+        verPill.setText("v1.5.1");
         verPill.setTextColor(mAccent);
         verPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         verPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -314,6 +316,29 @@ public class MainActivity extends Activity {
         mFastSettleSwitch = new Switch(this);
         fastRow.addView(mFastSettleSwitch);
         cardTune.addView(fastRow);
+        addDivider(cardTune);
+
+        LinearLayout softRow = new LinearLayout(this);
+        softRow.setOrientation(LinearLayout.HORIZONTAL);
+        softRow.setGravity(Gravity.CENTER_VERTICAL);
+        softRow.setPadding(0, dp(4), 0, 0);
+        LinearLayout softCol = new LinearLayout(this);
+        softCol.setOrientation(LinearLayout.VERTICAL);
+        TextView softTitle = new TextView(this);
+        softTitle.setText(mStr.softOpenTitle);
+        softTitle.setTextColor(mTextPrimary);
+        softTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        TextView softDesc = new TextView(this);
+        softDesc.setText(mStr.softOpenDesc);
+        softDesc.setTextColor(mTextSecondary);
+        softDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        softDesc.setPadding(0, dp(2), dp(8), 0);
+        softCol.addView(softTitle);
+        softCol.addView(softDesc);
+        softRow.addView(softCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        mSoftOpenSwitch = new Switch(this);
+        softRow.addView(mSoftOpenSwitch);
+        cardTune.addView(softRow);
         root.addView(cardTune);
 
         // === Card 4: Window Blur Mode ===
@@ -471,9 +496,57 @@ public class MainActivity extends Activity {
         btnRow.addView(btnApply, applyLp);
         root.addView(btnRow, btnRowLp);
 
+        // === Force-Stop & Restart Launcher Button (Root with App-Info fallback) ===
+        TextView btnForceStop = new TextView(this);
+        btnForceStop.setText(mStr.btnForceStop);
+        btnForceStop.setSingleLine(true);
+        btnForceStop.setGravity(Gravity.CENTER);
+        btnForceStop.setTextColor(mDark ? Color.parseColor("#FCA5A5") : Color.parseColor("#DC2626"));
+        btnForceStop.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        btnForceStop.setTypeface(Typeface.DEFAULT_BOLD);
+        btnForceStop.setPadding(dp(12), dp(13), dp(12), dp(13));
+        btnForceStop.setBackground(makeRoundedRect(
+                mDark ? Color.parseColor("#241517") : Color.parseColor("#FEF2F2"),
+                mDark ? Color.parseColor("#4C1D24") : Color.parseColor("#FECACA"),
+                dp(16)));
+        LinearLayout.LayoutParams fsLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        fsLp.topMargin = dp(2);
+        fsLp.bottomMargin = dp(10);
+        btnForceStop.setOnClickListener(v -> forceStopLauncher());
+        root.addView(btnForceStop, fsLp);
+
         setContentView(scroll);
         syncUiFromConfig();
         bindListeners(btnReset, btnApply);
+    }
+
+    private void forceStopLauncher() {
+        mConfig.saveToPrefs(mPrefs);
+        Toast.makeText(this, mStr.toastRestarting, Toast.LENGTH_SHORT).show();
+        final Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "am force-stop com.bbk.launcher2"});
+                ok = (p.waitFor() == 0);
+            } catch (Throwable ignored) {
+            }
+            final boolean success = ok;
+            main.post(() -> {
+                if (success) {
+                    Toast.makeText(MainActivity.this, mStr.toastRestarted, Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(MainActivity.this, mStr.toastFallbackSettings, Toast.LENGTH_LONG).show();
+                    try {
+                        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        intent.setData(Uri.parse("package:com.bbk.launcher2"));
+                        startActivity(intent);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        }, "SmoothOrigin-ForceStop").start();
     }
 
     private interface OnTabClick {
@@ -518,6 +591,7 @@ public class MainActivity extends Activity {
         mBounceBar.setProgress(Math.round((0.10f - mConfig.bounceOffset) * 100f));
         mZoomBar.setProgress(Math.round((mConfig.wallpaperZoom - 1.00f) * 100f));
         mFastSettleSwitch.setChecked(mConfig.fastSettle);
+        mSoftOpenSwitch.setChecked(mConfig.softOpen);
         mDebugSwitch.setChecked(mConfig.debugLog);
         updateLabels();
         mUpdatingUi = false;
@@ -571,6 +645,12 @@ public class MainActivity extends Activity {
         mFastSettleSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mUpdatingUi) return;
             mConfig.fastSettle = checked;
+            saveAndBroadcast(false);
+        });
+
+        mSoftOpenSwitch.setOnCheckedChangeListener((v, checked) -> {
+            if (mUpdatingUi) return;
+            mConfig.softOpen = checked;
             saveAndBroadcast(false);
         });
 

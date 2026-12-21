@@ -21,6 +21,7 @@ public final class SmoothOriginConfig {
     public static final String KEY_WP_ZOOM = "wallpaper_zoom";  // 1.00f .. 1.15f
     public static final String KEY_BLUR_MODE = "blur_mode";     // 0=off, 1=subtle, 2=stock
     public static final String KEY_FAST_SETTLE = "fast_settle"; // smooth interruptible quick-switch
+    public static final String KEY_SOFT_OPEN = "soft_open";     // silky open glide + early VPerf boost
     public static final String KEY_DEBUG_LOG = "debug_log";
     public static final String KEY_THEME = "ui_theme";          // 0=system, 1=light, 2=dark
     public static final String KEY_LANG = "ui_lang";            // 0=auto, 1=vi, 2=en, 3=zh, 4=ru
@@ -31,6 +32,7 @@ public final class SmoothOriginConfig {
     public float wallpaperZoom = PROFILE_SMOOTH.defaultWallpaperZoom;
     public int blurMode = BLUR_SUBTLE;
     public boolean fastSettle = true;
+    public boolean softOpen = true;
     public boolean debugLog = false;
     public int uiTheme = THEME_SYSTEM;
     public int uiLang = AppStrings.LANG_AUTO;
@@ -116,15 +118,13 @@ public final class SmoothOriginConfig {
         }
     }
 
-    // Silky 120Hz OriginOS 6 Smooth Profile:
-    // Near-critically damped springs (zero wobble/overshoot), crisp responsive stiffness,
-    // instant alpha handoff, light wallpaper depth, and clean interruptible quick-switch.
+    // Snappy 120Hz Smooth Profile (when softOpen is OFF):
     public static final Profile PROFILE_SMOOTH = new Profile(
             new float[]{0.93f, 0.93f, 0.94f, 0.95f, 1.00f, 0.94f},
             new float[]{440f,  440f,  420f,  460f,  950f,  430f},
             0L, 0L,
             new float[]{0.91f, 0.90f, 0.92f, 0.93f, 1.00f, 0.92f},
-            new float[]{360f,  345f,  385f,  420f,  520f,  390f},
+            new float[]{365f,  350f,  390f,  425f,  520f,  395f},
             18L, 0L,
             0.42f, 0.94f, 2.60f,
             0.98f, 310f, 0.98f, 295f,
@@ -133,8 +133,26 @@ public final class SmoothOriginConfig {
             360, 0.92f, 360, 0.91f, 345, 0.90f, 4.6f
     );
 
+    // Silky Soft-Landing Open Profile (default ON):
+    // Glides open smoothly (~310-350ms, d=0.95-0.96, k=330-365) with instant alpha handoff
+    // (alphaDelay=0ms, alpha k=950) so the app window fades in cleanly without lingering on the icon,
+    // while keeping close & quick-switch razor-snappy.
+    public static final Profile PROFILE_SOFT_OPEN = new Profile(
+            new float[]{0.95f, 0.95f, 0.96f, 0.96f, 1.00f, 0.96f},
+            new float[]{345f,  345f,  330f,  365f,  950f,  340f},
+            0L, 0L,
+            new float[]{0.91f, 0.90f, 0.92f, 0.93f, 1.00f, 0.92f},
+            new float[]{365f,  350f,  390f,  425f,  520f,  395f},
+            18L, 0L,
+            0.42f, 0.94f, 2.60f,
+            0.98f, 285f, 0.98f, 295f,
+            0.97f, 320f, 0.96f, 325f,
+            1.05f, 0.94f, 24f,
+            360, 0.92f, 360, 0.91f, 345, 0.90f, 4.6f
+    );
+
     public Profile getProfile() {
-        return PROFILE_SMOOTH;
+        return softOpen ? PROFILE_SOFT_OPEN : PROFILE_SMOOTH;
     }
 
     public float adjustDamping(float baseDamping, boolean isAlpha) {
@@ -163,6 +181,7 @@ public final class SmoothOriginConfig {
         wallpaperZoom = PROFILE_SMOOTH.defaultWallpaperZoom;
         blurMode = BLUR_SUBTLE;
         fastSettle = true;
+        softOpen = true;
     }
 
     public void loadFromPrefs(SharedPreferences prefs) {
@@ -173,6 +192,7 @@ public final class SmoothOriginConfig {
         wallpaperZoom = clamp(prefs.getFloat(KEY_WP_ZOOM, PROFILE_SMOOTH.defaultWallpaperZoom), 1.00f, 1.15f);
         blurMode = prefs.getInt(KEY_BLUR_MODE, BLUR_SUBTLE);
         fastSettle = prefs.getBoolean(KEY_FAST_SETTLE, true);
+        softOpen = prefs.getBoolean(KEY_SOFT_OPEN, true);
         debugLog = prefs.getBoolean(KEY_DEBUG_LOG, false);
         uiTheme = prefs.getInt(KEY_THEME, THEME_SYSTEM);
         uiLang = prefs.getInt(KEY_LANG, AppStrings.LANG_AUTO);
@@ -187,6 +207,7 @@ public final class SmoothOriginConfig {
                 .putFloat(KEY_WP_ZOOM, wallpaperZoom)
                 .putInt(KEY_BLUR_MODE, blurMode)
                 .putBoolean(KEY_FAST_SETTLE, fastSettle)
+                .putBoolean(KEY_SOFT_OPEN, softOpen)
                 .putBoolean(KEY_DEBUG_LOG, debugLog)
                 .putInt(KEY_THEME, uiTheme)
                 .putInt(KEY_LANG, uiLang)
@@ -200,6 +221,7 @@ public final class SmoothOriginConfig {
         intent.putExtra(KEY_WP_ZOOM, wallpaperZoom);
         intent.putExtra(KEY_BLUR_MODE, blurMode);
         intent.putExtra(KEY_FAST_SETTLE, fastSettle);
+        intent.putExtra(KEY_SOFT_OPEN, softOpen);
         intent.putExtra(KEY_DEBUG_LOG, debugLog);
     }
 
@@ -211,6 +233,7 @@ public final class SmoothOriginConfig {
         wallpaperZoom = clamp(intent.getFloatExtra(KEY_WP_ZOOM, wallpaperZoom), 1.00f, 1.15f);
         blurMode = intent.getIntExtra(KEY_BLUR_MODE, blurMode);
         fastSettle = intent.getBooleanExtra(KEY_FAST_SETTLE, fastSettle);
+        softOpen = intent.getBooleanExtra(KEY_SOFT_OPEN, softOpen);
         debugLog = intent.getBooleanExtra(KEY_DEBUG_LOG, debugLog);
     }
 

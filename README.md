@@ -4,7 +4,7 @@
 
 <br/>
 
-[![Version](https://img.shields.io/badge/Version-1.2.0-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://github.com/huyzxr/SmoothOrigin/releases/latest)
+[![Version](https://img.shields.io/badge/Version-1.5.1-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://github.com/huyzxr/SmoothOrigin/releases/latest)
 [![Target](https://img.shields.io/badge/OriginOS%206-Android%2014--16-10B981?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
 [![Framework](https://img.shields.io/badge/LSPosed-API%2082%2B-6366F1?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
 [![Languages](https://img.shields.io/badge/Languages-VI%20%7C%20EN%20%7C%20%E4%B8%AD%E6%96%87%20%7C%20RU-F59E0B?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
@@ -20,42 +20,44 @@
 
 ## ✨ Tính năng nổi bật
 
-**SmoothOrigin** là module LSPosed siêu nhẹ (~33 KB, không quảng cáo, không chạy nền) can thiệp trực tiếp vào động cơ lò xo SurfaceFlinger 120Hz của `com.bbk.launcher2` trên **OriginOS 6** (vivo / iQOO), giúp mọi thao tác đóng mở và chuyển app nhanh trở nên trơn tru, liền mạch và phản hồi tức thì.
+**SmoothOrigin** là module LSPosed siêu nhẹ (~45 KB, không quảng cáo, không chạy nền) can thiệp trực tiếp vào động cơ lò xo SurfaceFlinger 120Hz của `com.bbk.launcher2` trên **OriginOS 6** (vivo / iQOO), giúp mọi thao tác đóng mở và chuyển app nhanh trở nên trơn tru, liền mạch và phản hồi tức thì.
 
 | Tính năng | Mô tả chi tiết |
 | :--- | :--- |
-| **⚡ Lò xo 120Hz cận tới hạn** | Tinh chỉnh damping (`0.90–0.95`) và stiffness (`360–460`) giúp cửa sổ app lướt mượt không rung lắc, không overshoot |
-| **🚀 Fast-Settle chống khựng** | Cắt gọn đuôi trễ vô hình dưới 1px (`minVisibleChange`), loại bỏ hoàn toàn cảm giác khựng khi mở App A → vuốt Home → mở App B liên tục |
-| **🔄 Đồng bộ Quick Switch & Đa nhiệm** | Tối ưu đồng thời cả SurfaceFlinger native (`_V_NRTransition`) lẫn Java `RectFSpringAnim` và `AnimationArgProvider` |
+| **⚡ Lò xo 120Hz cận tới hạn** | Tinh chỉnh damping (`0.90–0.96`) và stiffness (`330–460`) giúp cửa sổ app lướt mượt không rung lắc, không overshoot |
+| **🚀 Mở app êm & Boost VPerf** | Lướt mở êm ái với `alphaDelay = 0 ms` (không giữ icon thừa) kết hợp kích xung sớm `QuickstepVPerfProxy.boostAsync(550)` (cooldown 850ms) giảm trễ Cold Start |
+| **🔥 Fast-Settle & Chống rớt 60/90Hz** | Cắt đuôi trễ dưới 1px, giảm `DeferFrameCount` từ `3 → 1` frame, chặn hạ tần số quét xuống 60/90Hz khi vuốt đa nhiệm |
+| **🎮 Giảm tải GPU Blur khi mở nhiều app** | Vô hiệu hóa GPU `MotionBlur` (`MBlur:1`) và bỏ `dyBlur` thừa khi mở/chuyển app liên tục (Rapid Burst Guard) tránh nghẽn SurfaceFlinger |
+| **🔄 Đồng bộ Quick Switch & Đa nhiệm** | Tối ưu đồng thời SurfaceFlinger native (`_V_NRTransition`), Java `RectFSpringAnim`, `AnimationArgProvider` và `multiple.open/close` |
 | **🛡️ Vá lỗi kẹt 2000ms & Alpha** | Chặn lỗi treo watchdog `dyBlur` 2000ms và khóa damping `alpha >= 1.00` ngăn spam lỗi `invalid alpha` |
-| **🎛️ Tinh chỉnh tức thì (Live Reload)** | Thay đổi tốc độ, độ êm lò xo, thu phóng hình nền, độ mờ cửa sổ và áp dụng ngay không cần khởi động lại Launcher |
+| **🎛️ Live Reload & Buộc dừng 1 chạm** | Thay đổi thông số áp dụng ngay lập tức không cần reboot, tích hợp sẵn nút **Buộc dừng & khởi động lại Launcher** |
 | **🌍 Đa ngôn ngữ & Sáng/Tối** | Giao diện tối giản gọn nhẹ, hỗ trợ **Tiếng Việt · English · 中文 · Русский**, chuyển **Sáng / Tối / Hệ thống** tức thì và đồng bộ avatar GitHub thời gian thực |
 | **🪶 Siêu nhẹ · Zero Disk I/O** | Không đọc ổ đĩa trên luồng vẽ 120Hz — toàn bộ cấu hình nằm sẵn trên RAM và cập nhật qua Broadcast |
 
 ---
 
-## 🏗️ Kiến trúc kỹ thuật
+## 🏗️ Kiến trúc kỹ thuật (13 Hooks hoạt động)
 
 ```mermaid
 flowchart LR
     UI["SmoothOrigin App<br/>(Live Settings UI)"] -->|ACTION_RELOAD Broadcast| RAM["SmoothOriginConfig<br/>(In-Memory · Zero Disk I/O)"]
-    RAM --> H1["Hook 1 · l.a<br/>AnimParamProvider"]
-    RAM --> H2["Hook 2 · SF Native<br/>WindowTransition / LauncherAppTransition2 / n.l"]
-    RAM --> H3["Hook 3 · RectFSpringAnim.D0<br/>QuickSwitch / Recents / Interrupt"]
-    RAM --> H4["Hook 4 · AnimationArgProvider<br/>Gesture Fling & Alpha Curve"]
-    RAM --> H5["Hook 5 · k.a.h & t0.f.a<br/>DragLayer Home Scale"]
-    H1 & H2 & H3 & H4 & H5 --> SF["OriginOS 6 SurfaceFlinger<br/>Silky 120Hz Output"]
+    RAM --> H1["Hooks 1–2 · l.a & SF Native<br/>WindowTransition / LauncherAppTransition2 / n.l"]
+    RAM --> H2["Hooks 3–5 · Gesture & Home<br/>RectFSpringAnim / AnimationArgProvider / DragLayer"]
+    RAM --> H3["Hooks 6–7 · 120Hz Lock & Low-Latency<br/>QuickstepFpsManager / RefreshRateUtils / DeferFrameUtils"]
+    RAM --> H4["Hooks 8–9 · GPU Relief & Early Boost<br/>apptransition.b3 / writeToParcel / QuickstepVPerfProxy"]
+    H1 & H2 & H3 & H4 --> SF["OriginOS 6 SurfaceFlinger<br/>Silky 120Hz Output"]
 ```
 
-### Thông số vật lý mặc định (120Hz Smooth Profile)
+### Thông số vật lý mặc định (v1.5.1)
 
 | Thành phần | Damping Ratio (`d`) | Stiffness (`k`) | Ghi chú |
 | :--- | :---: | :---: | :--- |
-| **Mở ứng dụng (Open)** | `0.93 – 0.95` | `420 – 460` | Trơn mượt, phản hồi chạm tức thì (`delay = 0ms`) |
-| **Đóng ứng dụng (Close)** | `0.90 – 0.93` | `345 – 420` | Thu về icon êm ái, kết thúc dứt khoát (`~260–340ms`) |
+| **Mở ứng dụng — Mở êm (Mặc định)** | `0.95 – 0.96` | `330 – 365` | Lướt êm ~320ms, chuyển alpha tức thì (`delay = 0ms`, `alpha k = 950`) + VPerf 550ms |
+| **Mở ứng dụng — Tiêu chuẩn** | `0.93 – 0.95` | `420 – 460` | Bung nhanh dứt khoát (`delay = 0ms`) khi tắt *Mở app êm* |
+| **Đóng ứng dụng (Close)** | `0.90 – 0.93` | `350 – 425` | Thu về icon êm ái, kết thúc dứt khoát (`~260–340ms`) |
 | **Chuyển app nhanh (Quick Switch)** | `>= 0.93` | `>= 460` | Không khựng khi vuốt ngang qua lại liên tục |
 | **Độ mờ Alpha** | `1.00` (khóa cứng) | `520 – 950` | Không overshoot ngoài `[0, 1]` |
-| **Hình nền & Màn hình chính** | `0.96 – 0.98` | `295 – 350` | Zoom nền nhẹ `1.05x`, thu phóng Home `94%` |
+| **Hình nền & Màn hình chính** | `0.96 – 0.98` | `285 – 350` | Zoom nền nhẹ `1.05x`, thu phóng Home `94%` |
 
 ---
 
@@ -64,7 +66,7 @@ flowchart LR
 > [!IMPORTANT]
 > Yêu cầu máy **vivo / iQOO chạy OriginOS 6** (Android 14–16) đã root và cài **LSPosed** (Zygisk / ZygiskSU).
 
-1. Tải tệp **`SmoothOrigin-v1.2.0.apk`** tại trang [**Releases**](https://github.com/huyzxr/SmoothOrigin/releases/latest) và cài đặt như ứng dụng bình thường.
+1. Tải tệp **`SmoothOrigin-v1.5.1.apk`** tại trang [**Releases**](https://github.com/huyzxr/SmoothOrigin/releases/latest) và cài đặt như ứng dụng bình thường.
 2. Mở **LSPosed Manager** → chọn mục **Mô-đun** → bật **SmoothOrigin**.
 3. Trong danh sách phạm vi (Scope), tích chọn **Trình khởi chạy hệ thống** (`com.bbk.launcher2`).
 4. Buộc dừng `com.bbk.launcher2` (hoặc khởi động lại máy).
@@ -90,10 +92,23 @@ mkdir -p lib
 bash build.sh
 ```
 
-File đầu ra đã ký v3 và căn chỉnh 4-byte (`resources.arsc` chuẩn Android 11–16) sẽ nằm tại `SmoothOrigin-v1.2.0.apk`.
+File đầu ra đã ký v3 và căn chỉnh 4-byte (`resources.arsc` chuẩn Android 11–16) sẽ nằm tại `SmoothOrigin-v1.5.1.apk`.
 
 ---
 
-## 📄 Giấy phép
+## 👤 Tác giả & Giấy phép
 
-Phát hành theo giấy phép [**MIT License**](LICENSE) © 2026 [huyzxr](https://github.com/huyzxr).
+<table>
+  <tr>
+    <td align="center" width="110">
+      <a href="https://github.com/huyzxr">
+        <img src="https://github.com/huyzxr.png?size=160" width="84" height="84" alt="Avatar @huyzxr" />
+      </a>
+    </td>
+    <td>
+      <strong>Tác giả:</strong> <a href="https://github.com/huyzxr"><strong>@huyzxr</strong></a> <em>(avatar đồng bộ trực tiếp từ GitHub)</em><br/>
+      <strong>Mã nguồn mở:</strong> <a href="https://github.com/huyzxr/SmoothOrigin">github.com/huyzxr/SmoothOrigin</a><br/>
+      <strong>Giấy phép:</strong> <a href="LICENSE">MIT License</a> © 2026
+    </td>
+  </tr>
+</table>

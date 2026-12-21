@@ -25,6 +25,10 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
     private static volatile XSharedPreferences sPrefs;
     private static final SmoothOriginConfig sConfig = new SmoothOriginConfig();
     private static volatile boolean sReceiverRegistered = false;
+    private static volatile long sLastTransitionMs = 0L;
+    private static volatile long sLastVPerfBoostMs = 0L;
+    private static volatile Object sVPerfProxyInstance = null;
+    private static volatile java.lang.reflect.Method sVPerfBoostAsync = null;
 
     // Silky ease-out interpolator for alpha/fade blending
     private static final PathInterpolator SMOOTH_ALPHA_INTERPOLATOR =
@@ -41,7 +45,7 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
         }
 
         initPrefs();
-        XposedBridge.log(TAG + ": Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v1.2.0)");
+        XposedBridge.log(TAG + ": Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v1.5.1)");
 
         hookApplicationForLiveReload(lpparam);
         hookParamProvider(lpparam);
@@ -49,6 +53,40 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
         hookRectFSpringAnim(lpparam);
         hookAnimationArgProvider(lpparam);
         hookDragLayerScale(lpparam);
+        hookRefreshRateNoDowngrade(lpparam);
+        hookDeferFrameCount(lpparam);
+        hookMotionBlurAndGpuRelief(lpparam);
+        initVPerfLaunchBooster(lpparam.classLoader);
+    }
+
+    private static void initVPerfLaunchBooster(ClassLoader cl) {
+        try {
+            Class<?> proxyCls = XposedHelpers.findClass("com.android.quickstep.perf.QuickstepVPerfProxy", cl);
+            java.lang.reflect.Method getInst = proxyCls.getDeclaredMethod("getInstance");
+            getInst.setAccessible(true);
+            Object inst = getInst.invoke(null);
+            java.lang.reflect.Method boostM = proxyCls.getDeclaredMethod("boostAsync", int.class);
+            boostM.setAccessible(true);
+            sVPerfProxyInstance = inst;
+            sVPerfBoostAsync = boostM;
+            XposedBridge.log(TAG + ": Wired QuickstepVPerfProxy.boostAsync() (Early App-Launch Boost)");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": initVPerfLaunchBooster note: " + t);
+        }
+    }
+
+    private static void triggerEarlyLaunchBoostIfAllowed(SmoothOriginConfig cfg) {
+        if (!cfg.enabled || !cfg.softOpen) return;
+        Object inst = sVPerfProxyInstance;
+        java.lang.reflect.Method m = sVPerfBoostAsync;
+        if (inst == null || m == null) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        // Cooldown >= 850ms prevents stacking boosts or causing heat buildup
+        if (now - sLastVPerfBoostMs < 850L) return;
+        sLastVPerfBoostMs = now;
+        try {
+            m.invoke(inst, 550);
+        } catch (Throwable ignored) {}
     }
 
     private void hookSelf(XC_LoadPackage.LoadPackageParam lpparam) {
@@ -324,6 +362,85 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
             }
         }
 
+        // --- CLOSE WINDOW BLUR PARAMS ---
+        if (key.startsWith("close.persist.rect.nrt_winBlur.")) {
+            switch (key) {
+                case "close.persist.rect.nrt_winBlur.radiusStart":
+                case "close.persist.rect.nrt_winBlur.radiusEnd":
+                    if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF) return 0f;
+                    if (cfg.blurMode == SmoothOriginConfig.BLUR_SUBTLE) return Math.min(orig, p.subtleBlurRadius);
+                    return null;
+                case "close.persist.rect.nrt_winBlur.dampingRatio":
+                    return 1.00f;
+                case "close.persist.rect.nrt_winBlur.stiffnes":
+                    return cfg.adjustStiffness(520f);
+                default:
+                    return null;
+            }
+        }
+
+        // --- OVERLAPPING / RAPID CONSECUTIVE APP SWITCH PARAMS (l.m) ---
+        if (key.startsWith("multiple.open.persist.rect.")) {
+            switch (key) {
+                case "multiple.open.persist.rect.CENTER.X.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.93f, p.openDamping[0]), false);
+                case "multiple.open.persist.rect.CENTER.Y.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.93f, p.openDamping[1]), false);
+                case "multiple.open.persist.rect.WIDTH.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.94f, p.openDamping[2]), false);
+                case "multiple.open.persist.rect.HEIGHT.CLIP.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.94f, p.openDamping[3]), false);
+                case "multiple.open.persist.rect.ALPHA.damping.ratio":
+                    return cfg.adjustDamping(p.openDamping[4], true);
+                case "multiple.open.persist.rect.CORNER.RADIUS.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.94f, p.openDamping[5]), false);
+                case "multiple.open.persist.rect.CENTER.X.stiffness":
+                    return cfg.adjustStiffness(p.openStiffness[0] * 1.15f);
+                case "multiple.open.persist.rect.CENTER.Y.stiffness":
+                    return cfg.adjustStiffness(p.openStiffness[1] * 1.15f);
+                case "multiple.open.persist.rect.WIDTH.stiffness":
+                    return cfg.adjustStiffness(p.openStiffness[2] * 1.15f);
+                case "multiple.open.persist.rect.HEIGHT.CLIP.stiffness":
+                    return cfg.adjustStiffness(p.openStiffness[3] * 1.15f);
+                case "multiple.open.persist.rect.ALPHA.stiffness":
+                    return cfg.adjustStiffness(p.openStiffness[4]);
+                case "multiple.open.persist.rect.CORNER.RADIUS.stiffness":
+                    return cfg.adjustStiffness(p.openStiffness[5] * 1.15f);
+                default:
+                    return null;
+            }
+        }
+        if (key.startsWith("multiple.close.persist.rect.")) {
+            switch (key) {
+                case "multiple.close.persist.rect.CENTER.X.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.92f, p.closeDamping[0]), false);
+                case "multiple.close.persist.rect.CENTER.Y.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.92f, p.closeDamping[1]), false);
+                case "multiple.close.persist.rect.WIDTH.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.93f, p.closeDamping[2]), false);
+                case "multiple.close.persist.rect.HEIGHT.CLIP.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.93f, p.closeDamping[3]), false);
+                case "multiple.close.persist.rect.ALPHA.damping.ratio":
+                    return cfg.adjustDamping(p.closeDamping[4], true);
+                case "multiple.close.persist.rect.CORNER.RADIUS.damping.ratio":
+                    return cfg.adjustDamping(Math.max(0.93f, p.closeDamping[5]), false);
+                case "multiple.close.persist.rect.CENTER.X.stiffness":
+                    return cfg.adjustStiffness(p.closeStiffness[0] * 1.20f);
+                case "multiple.close.persist.rect.CENTER.Y.stiffness":
+                    return cfg.adjustStiffness(p.closeStiffness[1] * 1.20f);
+                case "multiple.close.persist.rect.WIDTH.stiffness":
+                    return cfg.adjustStiffness(p.closeStiffness[2] * 1.18f);
+                case "multiple.close.persist.rect.HEIGHT.CLIP.stiffness":
+                    return cfg.adjustStiffness(p.closeStiffness[3] * 1.18f);
+                case "multiple.close.persist.rect.ALPHA.stiffness":
+                    return cfg.adjustStiffness(p.closeStiffness[4]);
+                case "multiple.close.persist.rect.CORNER.RADIUS.stiffness":
+                    return cfg.adjustStiffness(p.closeStiffness[5] * 1.18f);
+                default:
+                    return null;
+            }
+        }
+
         // --- QUICK SWITCH / SIDE APP SWITCH PARAMS (l.r) ---
         if (key.startsWith("right.side.open.persist.rect.")) {
             switch (key) {
@@ -405,14 +522,16 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
     private static Long mapLongParam(SmoothOriginConfig cfg, String key) {
         SmoothOriginConfig.Profile p = cfg.getProfile();
         if ("open.persist.rect.alpha.start.time".equals(key)
-                || "right.side.open.persist.rect.ALPHA.start.time".equals(key)) {
+                || "right.side.open.persist.rect.ALPHA.start.time".equals(key)
+                || "multiple.open.persist.rect.ALPHA.start.time".equals(key)) {
             return cfg.adjustDelay(p.openAlphaDelayMs);
         }
         if ("open.persist.rect.heightclipprogress.start.time".equals(key)) {
             return cfg.adjustDelay(p.openHeightDelayMs);
         }
         if ("persist.rect.alpha.start.time".equals(key)
-                || "right.side.close.persist.rect.ALPHA.start.time".equals(key)) {
+                || "right.side.close.persist.rect.ALPHA.start.time".equals(key)
+                || "multiple.close.persist.rect.ALPHA.start.time".equals(key)) {
             return cfg.adjustDelay(p.closeAlphaDelayMs);
         }
         if ("persist.rect.heightclipprogress.start.time".equals(key)) {
@@ -504,14 +623,25 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
                 r[i + 6] = cfg.adjustStiffness(stiffness[i]);
             }
 
-            // Fast-Settle: eliminate invisible sub-pixel tail (~250-350ms) that causes stutter on rapid app switching
+            long nowMs = android.os.SystemClock.uptimeMillis();
+            boolean isRapidBurst = (nowMs - sLastTransitionMs) < 1600L;
+            sLastTransitionMs = nowMs;
+
+            // Trigger early native VPerf CPU/GPU/RenderThread boost on app OPEN to cut Cold Start latency
+            if (isOpen) {
+                triggerEarlyLaunchBoostIfAllowed(cfg);
+            }
+
+            // Fast-Settle: keep CLOSE & rapid bursts razor-snappy while letting softOpen glide smoothly into first frame
             if (cfg.fastSettle && r.length >= 18) {
-                r[12] = Math.max(r[12], isOpen ? 1.8f : 2.2f);   // centX (px)
-                r[13] = Math.max(r[13], isOpen ? 1.8f : 2.2f);   // centY (px)
-                r[14] = Math.max(r[14], isOpen ? 1.8f : 2.2f);   // width (px)
-                r[15] = Math.max(r[15], isOpen ? 0.014f : 0.018f); // heightCP (0..1)
-                r[16] = Math.max(r[16], 0.028f);                 // alpha (0..1)
-                r[17] = Math.max(r[17], 1.5f);                   // radius (px)
+                float openMin = isRapidBurst ? 2.4f : (cfg.softOpen ? 1.25f : 1.8f);
+                float closeMin = isRapidBurst ? 2.8f : 2.2f;
+                r[12] = Math.max(r[12], isOpen ? openMin : closeMin);   // centX (px)
+                r[13] = Math.max(r[13], isOpen ? openMin : closeMin);   // centY (px)
+                r[14] = Math.max(r[14], isOpen ? openMin : closeMin);   // width (px)
+                r[15] = Math.max(r[15], isOpen ? 0.014f : 0.020f);      // heightCP (0..1)
+                r[16] = Math.max(r[16], 0.030f);                        // alpha (0..1)
+                r[17] = Math.max(r[17], 1.6f);                          // radius (px)
             }
 
             long[] s = (long[]) XposedHelpers.getObjectField(cObj, "s");
@@ -537,6 +667,9 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
             } else if (cfg.blurMode == SmoothOriginConfig.BLUR_SUBTLE && hasFrameBlur) {
                 if (curStartBlur > p.subtleBlurRadius) {
                     XposedHelpers.setFloatField(cObj, "D", p.subtleBlurRadius);
+                }
+                if (curEndBlur > p.subtleBlurRadius) {
+                    XposedHelpers.setFloatField(cObj, "E", p.subtleBlurRadius);
                 }
                 XposedHelpers.setFloatField(cObj, "I", 1.0f);
                 XposedHelpers.setFloatField(cObj, "J", cfg.adjustStiffness(520f));
@@ -756,6 +889,246 @@ public final class SmoothOriginHook implements IXposedHookLoadPackage {
             XposedBridge.log(TAG + ": Hooked t0.f.a(Bundle) (Home Icon End Scale)");
         } catch (Throwable t) {
             XposedBridge.log(TAG + ": hookDragLayerEndScale failed: " + t);
+        }
+    }
+
+    /**
+     * Hook 6: Prevent OriginOS 6 QuickstepFpsManager / RefreshRateUtils / QuickstepFeatureManager
+     * from throttling Launcher / Recents / Gestures down to 60Hz or 90Hz.
+     */
+    private void hookRefreshRateNoDowngrade(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedHelpers.findAndHookMethod(
+                    "com.android.quickstep.perf.QuickstepFpsManager",
+                    lpparam.classLoader,
+                    "setFps",
+                    int.class,
+                    boolean.class,
+                    boolean.class,
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            SmoothOriginConfig cfg = getConfig();
+                            if (!cfg.enabled) return;
+                            int reqFps = (Integer) param.args[0];
+                            if (reqFps > 0 && reqFps < 120) {
+                                param.setResult(Boolean.FALSE);
+                            }
+                        }
+                    }
+            );
+            XposedBridge.log(TAG + ": Hooked QuickstepFpsManager.setFps() (No 60/90Hz Downgrade)");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": hookQuickstepFpsManager failed: " + t);
+        }
+
+        try {
+            Class<?> rrClass = XposedHelpers.findClass("com.android.quickstep.utils.RefreshRateUtils", lpparam.classLoader);
+            XposedHelpers.findAndHookMethod(
+                    rrClass,
+                    "setFps60Mode",
+                    boolean.class,
+                    boolean.class,
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            if (getConfig().enabled && Boolean.TRUE.equals(param.args[0])) {
+                                param.setResult(null);
+                            }
+                        }
+                    }
+            );
+            XposedHelpers.findAndHookMethod(
+                    rrClass,
+                    "setFps60Mode",
+                    android.view.Window.class,
+                    boolean.class,
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            if (getConfig().enabled && Boolean.TRUE.equals(param.args[1])) {
+                                param.setResult(null);
+                            }
+                        }
+                    }
+            );
+            XposedHelpers.findAndHookMethod(
+                    rrClass,
+                    "setFps90ModeByWindow",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            if (getConfig().enabled) {
+                                param.setResult(null);
+                            }
+                        }
+                    }
+            );
+            XposedBridge.log(TAG + ": Hooked RefreshRateUtils (Blocked 60Hz/90Hz Locks)");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": hookRefreshRateUtils failed: " + t);
+        }
+
+        try {
+            Class<?> fmClass = XposedHelpers.findClass("com.android.quickstep.perf.QuickstepFeatureManager", lpparam.classLoader);
+            XC_MethodHook zeroCapHook = new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (!getConfig().enabled) return;
+                    Object res = param.getResult();
+                    if (res instanceof Integer) {
+                        int fps = (Integer) res;
+                        if (fps > 0 && fps < 120) {
+                            param.setResult(0);
+                        }
+                    }
+                }
+            };
+            String[] fpsGetters = new String[]{"getAllFps", "getRecentsFps", "getSysUIPanelFps", "getSysUIPanelFpsForBlur"};
+            for (String m : fpsGetters) {
+                try {
+                    XposedHelpers.findAndHookMethod(fmClass, m, zeroCapHook);
+                } catch (Throwable ignored) {}
+            }
+            XposedBridge.log(TAG + ": Hooked QuickstepFeatureManager FPS caps");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": hookQuickstepFeatureManager failed: " + t);
+        }
+    }
+
+    /**
+     * Hook 7: Reduce Recents/QuickSwitch gesture frame deferral from 3 frames (~25ms) to 1 frame (~8ms)
+     * when Fast-Settle is enabled for snappier gesture-to-app handoff.
+     */
+    private void hookDeferFrameCount(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedHelpers.findAndHookMethod(
+                    "com.android.quickstep.utils.DeferFrameUtils",
+                    lpparam.classLoader,
+                    "getDeferFrameCount",
+                    String.class,
+                    boolean.class,
+                    new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            SmoothOriginConfig cfg = getConfig();
+                            if (!cfg.enabled || !cfg.fastSettle) return;
+                            Object res = param.getResult();
+                            if (res instanceof Integer && (Integer) res > 1) {
+                                param.setResult(1);
+                            }
+                        }
+                    }
+            );
+            XposedBridge.log(TAG + ": Hooked DeferFrameUtils.getDeferFrameCount() (3 -> 1 frame)");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": hookDeferFrameCount failed: " + t);
+        }
+    }
+
+    /**
+     * Hook 8: Eliminate heavy SurfaceFlinger GPU Motion Blur (MBlur:1) & redundant/zero Dynamic Blur (isDyBlur:1)
+     * passes that saturate GPU (>8.33ms) and SurfaceFlinger CPU (~98%) during rapid multi-app launches.
+     */
+    private void hookMotionBlurAndGpuRelief(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            Class<?> b3Class = XposedHelpers.findClass("apptransition.b3", lpparam.classLoader);
+            XposedHelpers.findAndHookMethod(
+                    b3Class,
+                    "f",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            SmoothOriginConfig cfg = getConfig();
+                            if (cfg.enabled && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                                param.setResult(Boolean.FALSE);
+                            }
+                        }
+                    }
+            );
+            XposedHelpers.findAndHookMethod(
+                    b3Class,
+                    "g",
+                    android.view.SurfaceControl.Transaction.class,
+                    android.view.SurfaceControl.class,
+                    boolean.class,
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            SmoothOriginConfig cfg = getConfig();
+                            if (cfg.enabled && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK
+                                    && Boolean.TRUE.equals(param.args[2])) {
+                                param.setResult(null);
+                            }
+                        }
+                    }
+            );
+            XposedBridge.log(TAG + ": Hooked apptransition.b3 (Disabled Heavy SF MotionBlur)");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": hookMotionBlur failed: " + t);
+        }
+
+        try {
+            XposedHelpers.findAndHookMethod(
+                    "apptransition.sfanim.WindowTransition",
+                    lpparam.classLoader,
+                    "writeToParcel",
+                    android.os.Parcel.class,
+                    int.class,
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            SmoothOriginConfig cfg = getConfig();
+                            if (!cfg.enabled) return;
+                            Object wt = param.thisObject;
+                            try {
+                                if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                                    XposedHelpers.setBooleanField(wt, "o", false); // MBlur = 0
+                                }
+                                boolean isBurst = (android.os.SystemClock.uptimeMillis() - sLastTransitionMs) < 1600L;
+                                if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF || (cfg.fastSettle && isBurst)) {
+                                    XposedHelpers.setBooleanField(wt, "u", false); // isDyBlur = 0
+                                } else if (XposedHelpers.getBooleanField(wt, "u")) {
+                                    Object dyP = XposedHelpers.getObjectField(wt, "v");
+                                    if (dyP != null) {
+                                        float s = XposedHelpers.getFloatField(dyP, "b");
+                                        float e = XposedHelpers.getFloatField(dyP, "c");
+                                        if (s <= 0.01f && e <= 0.01f) {
+                                            // Never spin up a GPU dyBlur render pass when radius is 0 -> 0
+                                            XposedHelpers.setBooleanField(wt, "u", false);
+                                        }
+                                    }
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                    }
+            );
+            XposedHelpers.findAndHookMethod(
+                    "apptransition.sfanim.LauncherAppTransition2",
+                    lpparam.classLoader,
+                    "writeToParcel",
+                    android.os.Parcel.class,
+                    int.class,
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            SmoothOriginConfig cfg = getConfig();
+                            if (!cfg.enabled) return;
+                            Object lt = param.thisObject;
+                            try {
+                                if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                                    XposedHelpers.setBooleanField(lt, "Y", false); // MBlur = 0
+                                }
+                                if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF) {
+                                    XposedHelpers.setBooleanField(lt, "u", false); // isDyBlur = 0
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                    }
+            );
+            XposedBridge.log(TAG + ": Hooked SF writeToParcel (Zero-Waste GPU Blur Guard)");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": hookSfWriteToParcel failed: " + t);
         }
     }
 }
