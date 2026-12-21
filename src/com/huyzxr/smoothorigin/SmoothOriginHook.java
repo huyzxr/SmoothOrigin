@@ -62,7 +62,7 @@ public final class SmoothOriginHook extends XposedModule {
 
         final ClassLoader cl = param.getClassLoader();
         initRemotePrefs(cl);
-        logI("Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v2.0.0 · libxposed API " + getApiVersion() + ")");
+        logI("Hooking " + LAUNCHER_PKG + " (SmoothOrigin 120Hz v2.1.0 · libxposed API " + getApiVersion() + ")");
 
         hookApplicationForLiveReload(cl);
         hookParamProvider(cl);
@@ -125,7 +125,7 @@ public final class SmoothOriginHook extends XposedModule {
     }
 
     private static void triggerEarlyLaunchBoostIfAllowed(SmoothOriginConfig cfg) {
-        if (!cfg.enabled || !cfg.softOpen) return;
+        if (!cfg.enabled || !cfg.vperfBoost) return;
         Object inst = sVPerfProxyInstance;
         Method m = sVPerfBoostAsync;
         if (inst == null || m == null) return;
@@ -155,6 +155,9 @@ public final class SmoothOriginHook extends XposedModule {
                                 sConfig.readFromIntent(intent);
                                 if (sConfig.debugLog) {
                                     logI("Live reload: enabled=" + sConfig.enabled
+                                            + " keepStock=" + sConfig.keepStockAnim
+                                            + " vperf=" + sConfig.vperfBoost
+                                            + " lowLat=" + sConfig.lowLatency
                                             + " speed=" + sConfig.speedScale
                                             + " bounce=" + sConfig.bounceOffset
                                             + " wpZoom=" + sConfig.wallpaperZoom
@@ -210,7 +213,7 @@ public final class SmoothOriginHook extends XposedModule {
             hook(mFloat).intercept(chain -> {
                 Object res = chain.proceed();
                 SmoothOriginConfig cfg = getConfig();
-                if (!cfg.enabled) return res;
+                if (!cfg.enabled || cfg.keepStockAnim) return res;
                 String key = (String) chain.getArg(0);
                 if (key == null || !(res instanceof Float)) return res;
                 Float mapped = mapFloatParam(cfg, key, (Float) res);
@@ -221,7 +224,7 @@ public final class SmoothOriginHook extends XposedModule {
             hook(mLong).intercept(chain -> {
                 Object res = chain.proceed();
                 SmoothOriginConfig cfg = getConfig();
-                if (!cfg.enabled) return res;
+                if (!cfg.enabled || cfg.keepStockAnim) return res;
                 String key = (String) chain.getArg(0);
                 if (key == null) return res;
                 Long mapped = mapLongParam(cfg, key);
@@ -599,6 +602,19 @@ public final class SmoothOriginHook extends XposedModule {
                 isOpen = getBooleanField(cObj, "c");
             }
 
+            // Trigger early native VPerf CPU/GPU/RenderThread boost on app OPEN (works in BOTH Stock & Custom mode)
+            if (isOpen) {
+                triggerEarlyLaunchBoostIfAllowed(cfg);
+            }
+
+            // Stock-Preserving Smooth Mode: leave 100% of OriginOS 6 springs, alpha, blur & tails untouched!
+            if (cfg.keepStockAnim) {
+                if (cfg.debugLog) {
+                    logI("SF " + source + " [" + (isOpen ? "OPEN" : "CLOSE") + "] STOCK preserved (vperf=" + cfg.vperfBoost + ")");
+                }
+                return;
+            }
+
             SmoothOriginConfig.Profile p = cfg.getProfile();
             float[] damping = isOpen ? p.openDamping : p.closeDamping;
             float[] stiffness = isOpen ? p.openStiffness : p.closeStiffness;
@@ -613,11 +629,6 @@ public final class SmoothOriginHook extends XposedModule {
             long nowMs = android.os.SystemClock.uptimeMillis();
             boolean isRapidBurst = (nowMs - sLastTransitionMs) < 1600L;
             sLastTransitionMs = nowMs;
-
-            // Trigger early native VPerf CPU/GPU/RenderThread boost on app OPEN to cut Cold Start latency
-            if (isOpen) {
-                triggerEarlyLaunchBoostIfAllowed(cfg);
-            }
 
             // Fast-Settle: keep CLOSE & rapid bursts razor-snappy while letting softOpen glide smoothly into first frame
             if (cfg.fastSettle && r.length >= 18) {
@@ -681,7 +692,7 @@ public final class SmoothOriginHook extends XposedModule {
             Method d0 = findMethod(findClass(cl, "apptransition.utils.RectFSpringAnim"), "D0");
             hook(d0).intercept(chain -> {
                 SmoothOriginConfig cfg = getConfig();
-                if (cfg.enabled) {
+                if (cfg.enabled && !cfg.keepStockAnim) {
                     Object anim = chain.getThisObject();
                     try {
                         RectF startRect = (RectF) getObjectField(anim, "j");
@@ -769,7 +780,7 @@ public final class SmoothOriginHook extends XposedModule {
             hook(provide).intercept(chain -> {
                 Object arg = chain.proceed();
                 SmoothOriginConfig cfg = getConfig();
-                if (!cfg.enabled || arg == null) return arg;
+                if (!cfg.enabled || cfg.keepStockAnim || arg == null) return arg;
                 try {
                     SmoothOriginConfig.Profile p = cfg.getProfile();
                     setIntField(arg, "scaleSpringStiffness", Math.round(cfg.adjustStiffness(p.argScaleStiffness)));
@@ -800,7 +811,7 @@ public final class SmoothOriginHook extends XposedModule {
             Method hMethod = findMethod(findClass(cl, "k.a"), "h");
             hook(hMethod).intercept(chain -> {
                 SmoothOriginConfig cfg = getConfig();
-                if (cfg.enabled) {
+                if (cfg.enabled && !cfg.keepStockAnim) {
                     try {
                         Object mi = getObjectField(chain.getThisObject(), "a");
                         if (mi != null) {
@@ -833,7 +844,7 @@ public final class SmoothOriginHook extends XposedModule {
             Method aMethod = findMethod(findClass(cl, "t0.f"), "a", Bundle.class);
             hook(aMethod).intercept(chain -> {
                 SmoothOriginConfig cfg = getConfig();
-                if (cfg.enabled) {
+                if (cfg.enabled && !cfg.keepStockAnim) {
                     Bundle bundle = (Bundle) chain.getArg(0);
                     if (bundle != null && bundle.containsKey("DRAGLAYER_END_SCALE")) {
                         bundle.putFloat("DRAGLAYER_END_SCALE", cfg.getProfile().homeIconEndScale);
@@ -932,7 +943,8 @@ public final class SmoothOriginHook extends XposedModule {
             hook(getDefer).intercept(chain -> {
                 Object res = chain.proceed();
                 SmoothOriginConfig cfg = getConfig();
-                if (cfg.enabled && cfg.fastSettle && res instanceof Integer && (Integer) res > 1) {
+                if (cfg.enabled && (cfg.lowLatency || (!cfg.keepStockAnim && cfg.fastSettle))
+                        && res instanceof Integer && (Integer) res > 1) {
                     return 1;
                 }
                 return res;
@@ -952,7 +964,7 @@ public final class SmoothOriginHook extends XposedModule {
             hook(findMethod(b3Class, "f")).intercept(chain -> {
                 Object res = chain.proceed();
                 SmoothOriginConfig cfg = getConfig();
-                if (cfg.enabled && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                if (cfg.enabled && !cfg.keepStockAnim && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
                     return Boolean.FALSE;
                 }
                 return res;
@@ -960,13 +972,13 @@ public final class SmoothOriginHook extends XposedModule {
             hook(findMethod(b3Class, "g", SurfaceControl.Transaction.class, SurfaceControl.class, boolean.class))
                     .intercept(chain -> {
                         SmoothOriginConfig cfg = getConfig();
-                        if (cfg.enabled && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK
+                        if (cfg.enabled && !cfg.keepStockAnim && cfg.blurMode != SmoothOriginConfig.BLUR_STOCK
                                 && Boolean.TRUE.equals(chain.getArg(2))) {
                             return null;
                         }
                         return chain.proceed();
                     });
-            logI("Hooked apptransition.b3 (Disabled Heavy SF MotionBlur)");
+            logI("Hooked apptransition.b3 (Custom-Mode MotionBlur Control)");
         } catch (Throwable t) {
             logW("hookMotionBlur failed", t);
         }
@@ -980,19 +992,33 @@ public final class SmoothOriginHook extends XposedModule {
                 if (cfg.enabled) {
                     Object wt = chain.getThisObject();
                     try {
-                        if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
-                            setBooleanField(wt, "o", false); // MBlur = 0
-                        }
-                        boolean isBurst = (android.os.SystemClock.uptimeMillis() - sLastTransitionMs) < 1600L;
-                        if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF || (cfg.fastSettle && isBurst)) {
-                            setBooleanField(wt, "u", false); // isDyBlur = 0
-                        } else if (getBooleanField(wt, "u")) {
-                            Object dyP = getObjectField(wt, "v");
-                            if (dyP != null) {
-                                float s = getFloatField(dyP, "b");
-                                float e = getFloatField(dyP, "c");
-                                if (s <= 0.01f && e <= 0.01f) {
-                                    setBooleanField(wt, "u", false);
+                        if (cfg.keepStockAnim) {
+                            // Keep 100% stock MBlur & stock dyBlur; ONLY skip invisible 0 -> 0 GPU no-op blur pass
+                            if (getBooleanField(wt, "u")) {
+                                Object dyP = getObjectField(wt, "v");
+                                if (dyP != null) {
+                                    float s = getFloatField(dyP, "b");
+                                    float e = getFloatField(dyP, "c");
+                                    if (s <= 0.01f && e <= 0.01f) {
+                                        setBooleanField(wt, "u", false);
+                                    }
+                                }
+                            }
+                        } else {
+                            if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {
+                                setBooleanField(wt, "o", false); // MBlur = 0
+                            }
+                            boolean isBurst = (android.os.SystemClock.uptimeMillis() - sLastTransitionMs) < 1600L;
+                            if (cfg.blurMode == SmoothOriginConfig.BLUR_OFF || (cfg.fastSettle && isBurst)) {
+                                setBooleanField(wt, "u", false); // isDyBlur = 0
+                            } else if (getBooleanField(wt, "u")) {
+                                Object dyP = getObjectField(wt, "v");
+                                if (dyP != null) {
+                                    float s = getFloatField(dyP, "b");
+                                    float e = getFloatField(dyP, "c");
+                                    if (s <= 0.01f && e <= 0.01f) {
+                                        setBooleanField(wt, "u", false);
+                                    }
                                 }
                             }
                         }
@@ -1006,7 +1032,7 @@ public final class SmoothOriginHook extends XposedModule {
                     "writeToParcel", Parcel.class, int.class);
             hook(ltWrite).intercept(chain -> {
                 SmoothOriginConfig cfg = getConfig();
-                if (cfg.enabled) {
+                if (cfg.enabled && !cfg.keepStockAnim) {
                     Object lt = chain.getThisObject();
                     try {
                         if (cfg.blurMode != SmoothOriginConfig.BLUR_STOCK) {

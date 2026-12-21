@@ -27,6 +27,14 @@ public final class AppStrings {
     public final String langLabel;
     public final String langAuto;
 
+    public final String secSmooth;
+    public final String keepStockTitle;
+    public final String keepStockDesc;
+    public final String vperfTitle;
+    public final String vperfDesc;
+    public final String lowLatTitle;
+    public final String lowLatDesc;
+
     public final String secMotion;
     public final String speedTitle;
     public final String speedHint;
@@ -53,9 +61,12 @@ public final class AppStrings {
     public final String statClose;
     public final String statHome;
     public final String statState;
+    public final String stateOnStock;
     public final String stateOnFast;
     public final String stateOnStd;
     public final String stateOff;
+    public final String statStock120;
+    public final String statStockHome;
     public final String debugLabel;
 
     public final String secAuthor;
@@ -76,13 +87,16 @@ public final class AppStrings {
             String masterTitle, String masterDesc,
             String secAppearance, String themeLabel, String themeAuto, String themeLight, String themeDark,
             String langLabel, String langAuto,
+            String secSmooth, String keepStockTitle, String keepStockDesc,
+            String vperfTitle, String vperfDesc, String lowLatTitle, String lowLatDesc,
             String secMotion, String speedTitle, String speedHint,
             String bounceTitle, String bounceHint, String bounceDefault, String bounceSoft, String bounceFirm,
             String zoomTitle, String zoomHint, String fastTitle, String fastDesc,
             String softOpenTitle, String softOpenDesc,
             String secBlur, String blurOff, String blurSubtle, String blurStock, String blurHint,
             String secTelemetry, String statOpen, String statClose, String statHome, String statState,
-            String stateOnFast, String stateOnStd, String stateOff, String debugLabel,
+            String stateOnStock, String stateOnFast, String stateOnStd, String stateOff,
+            String statStock120, String statStockHome, String debugLabel,
             String secAuthor, String authorDefaultBio, String btnSource, String btnReleases,
             String btnReset, String btnApply, String btnForceStop,
             String toastApplied, String toastRestarting, String toastRestarted, String toastFallbackSettings) {
@@ -98,6 +112,13 @@ public final class AppStrings {
         this.themeDark = themeDark;
         this.langLabel = langLabel;
         this.langAuto = langAuto;
+        this.secSmooth = secSmooth;
+        this.keepStockTitle = keepStockTitle;
+        this.keepStockDesc = keepStockDesc;
+        this.vperfTitle = vperfTitle;
+        this.vperfDesc = vperfDesc;
+        this.lowLatTitle = lowLatTitle;
+        this.lowLatDesc = lowLatDesc;
         this.secMotion = secMotion;
         this.speedTitle = speedTitle;
         this.speedHint = speedHint;
@@ -122,9 +143,12 @@ public final class AppStrings {
         this.statClose = statClose;
         this.statHome = statHome;
         this.statState = statState;
+        this.stateOnStock = stateOnStock;
         this.stateOnFast = stateOnFast;
         this.stateOnStd = stateOnStd;
         this.stateOff = stateOff;
+        this.statStock120 = statStock120;
+        this.statStockHome = statStockHome;
         this.debugLabel = debugLabel;
         this.secAuthor = secAuthor;
         this.authorDefaultBio = authorDefaultBio;
@@ -148,20 +172,28 @@ public final class AppStrings {
             "GIAO DIỆN & NGÔN NGỮ",
             "Chế độ màu", "Hệ thống", "Sáng", "Tối",
             "Ngôn ngữ", "Tự động",
-            "TINH CHỈNH CHUYỂN ĐỘNG",
+            "CHẾ ĐỘ MƯỢT 120HZ NGUYÊN BẢN",
+            "Giữ nguyên hoạt ảnh gốc OriginOS",
+            "Bảo toàn 100% hiệu ứng đóng mở, lò xo, icon & độ mờ gốc — chỉ khóa 120Hz và tăng độ mượt",
+            "Boost VPerf sớm khi mở app",
+            "Kích xung CPU/GPU gốc 550ms (nghỉ 850ms) giảm khựng Cold Start, không đổi hoạt ảnh",
+            "Giảm trễ khung hình cử chỉ (3 → 1 frame)",
+            "Vuốt Home & chuyển app phản hồi sớm hơn ~16ms mà không cắt bớt hiệu ứng",
+            "TÙY CHỈNH LÒ XO NÂNG CAO",
             "Tốc độ hiệu ứng", "Chậm êm ← → Nhanh nhạy",
             "Độ êm lò xo", "Đằm chắc ← → Mềm nhẹ", "Chuẩn", "Mềm +", "Chắc ",
             "Thu phóng hình nền", "1.00x (Tắt) → 1.15x",
-            "Chuyển app nhanh không khựng",
+            "Chuyển app nhanh (Cắt đuôi Fast-Settle)",
             "Cắt đuôi trễ dưới 1px & đồng bộ Quick Switch / Đa nhiệm",
-            "Mở app êm & Boost VPerf (Che trễ Cold Start)",
-            "Kéo lướt pha mở ~320ms & kích xung CPU/GPU sớm cho app nặng",
+            "Đường cong mở app êm (Soft-Open)",
+            "Lướt bung cửa sổ mềm ~320ms, chuyển alpha tức thì không giữ icon",
             "HIỆU ỨNG MỜ KHI CHUYỂN APP",
             "Tắt mờ", "Nhẹ & mượt", "Gốc",
-            "Khuyên dùng “Nhẹ & mượt” hoặc “Tắt mờ” để tối ưu độ mượt 120Hz",
+            "Chọn “Gốc” để giữ nguyên độ mờ & Motion Blur của OriginOS",
             "THÔNG SỐ ĐANG CHẠY",
             "MỞ APP", "ĐÓNG APP", "NỀN & HOME", "TRẠNG THÁI",
-            "120Hz · Fast-Settle", "120Hz · Chuẩn", "Đang tắt",
+            "120Hz · Nguyên bản", "120Hz · Fast-Settle", "120Hz · Tùy chỉnh", "Đang tắt",
+            "Gốc · 120Hz", "Gốc OriginOS",
             "Ghi log debug vào LSPosed",
             "TÁC GIẢ & MÃ NGUỒN",
             "Nhà phát triển SmoothOrigin · GitHub",
@@ -182,20 +214,28 @@ public final class AppStrings {
             "APPEARANCE & LANGUAGE",
             "Theme", "System", "Light", "Dark",
             "Language", "Auto",
-            "MOTION TUNING",
+            "STOCK-PRESERVING 120HZ ENGINE",
+            "Keep Stock OriginOS Animations",
+            "100% preserves stock springs, icons & blur — only locks 120Hz and boosts smoothness",
+            "Early VPerf App-Launch Boost",
+            "Triggers native 550ms CPU/GPU boost (850ms cooldown) to cut Cold Start stutter",
+            "Low-Latency Gesture Frames (3 → 1)",
+            "Cuts ~16ms swipe deferral without trimming any visual animation",
+            "CUSTOM SPRING TUNING",
             "Animation Speed", "Smooth ← → Snappy",
             "Spring Softness", "Firm ← → Soft", "Standard", "Soft +", "Firm ",
             "Wallpaper Zoom", "1.00x (Off) → 1.15x",
             "Fast-Settle Quick Switch",
             "Trim sub-pixel tail & sync Quick Switch / Recents",
-            "Soft-Open & Early VPerf Boost",
-            "Silky open glide (~320ms) + instant CPU/GPU boost for heavy apps",
+            "Soft-Open Spring Curve",
+            "Silky ~320ms open glide with instant alpha handoff",
             "TRANSITION BLUR",
             "Off", "Subtle", "Stock",
-            "Use “Subtle” or “Off” for maximum 120Hz smoothness",
+            "Choose “Stock” to preserve full OriginOS blur & Motion Blur",
             "LIVE TELEMETRY",
             "APP OPEN", "APP CLOSE", "WALLPAPER", "STATUS",
-            "120Hz · Fast-Settle", "120Hz · Standard", "Disabled",
+            "120Hz · Stock", "120Hz · Fast-Settle", "120Hz · Custom", "Disabled",
+            "Stock · 120Hz", "Stock OriginOS",
             "Enable LSPosed Debug Log",
             "AUTHOR & SOURCE",
             "SmoothOrigin Developer · GitHub",
@@ -216,20 +256,28 @@ public final class AppStrings {
             "外观与语言",
             "主题模式", "跟随系统", "浅色", "深色",
             "语言", "自动",
-            "动画物理调节",
+            "原版动画 · 120Hz 丝滑引擎",
+            "保留 OriginOS 原版动画",
+            "100% 保留系统原生弹簧、图标与模糊效果，仅锁定 120Hz 与底层提速",
+            "应用启动 VPerf 提前加速",
+            "点击应用立即触发原生 550ms CPU/GPU 加速（冷却 850ms），不改动动画",
+            "降低手势延迟帧（3 → 1 帧）",
+            "手势响应提前约 16ms，完整保留所有过渡特效",
+            "高级弹簧物理调节",
             "动画速度", "舒缓 ← → 干脆",
             "弹簧柔和度", "紧致 ← → 柔和", "标准", "柔和 +", "紧致 ",
             "壁纸缩放", "1.00x (关闭) → 1.15x",
             "快速切换防卡顿 (Fast-Settle)",
             "消除亚像素尾帧延迟并同步手势与多任务",
-            "柔和冷启动 & VPerf 提前加速",
-            "丝滑打开过渡（约 320ms）并提前触发 CPU/GPU 加速，遮盖重应用加载卡顿",
+            "柔和打开曲线 (Soft-Open)",
+            "约 320ms 丝滑展开过渡，透明通道即时切换不滞留图标",
             "切换模糊效果",
             "关闭模糊", "轻量柔和", "系统默认",
-            "推荐选择“轻量柔和”或“关闭模糊”以获得最佳 120Hz 流畅度",
+            "选择“系统默认”即可保留完整原生模糊与动态模糊",
             "实时运行参数",
             "打开应用", "关闭应用", "壁纸与桌面", "运行状态",
-            "120Hz · 防卡顿", "120Hz · 标准", "已关闭",
+            "120Hz · 原版丝滑", "120Hz · 防卡顿", "120Hz · 自定义", "已关闭",
+            "原版 · 120Hz", "OriginOS 原版",
             "输出 LSPosed 调试日志",
             "作者与开源地址",
             "SmoothOrigin 开发者 · GitHub",
@@ -250,20 +298,28 @@ public final class AppStrings {
             "ОФОРМЛЕНИЕ И ЯЗЫК",
             "Тема", "Система", "Светлая", "Тёмная",
             "Язык", "Авто",
-            "НАСТРОЙКА АНИМАЦИЙ",
+            "ПЛАВНОСТЬ 120 ГЦ БЕЗ УРЕЗАНИЯ АНИМАЦИЙ",
+            "Сохранить родные анимации OriginOS",
+            "100% сохраняет стоковые пружины, иконки и блюр — только лок 120 Гц и буст плавности",
+            "Ранний VPerf-буст запуска",
+            "Нативный буст CPU/GPU 550 мс (пауза 850 мс) убирает фризы холодного старта",
+            "Снижение задержки жестов (3 → 1 кадр)",
+            "Отклик свайпов быстрее на ~16 мс без урезания визуальных эффектов",
+            "РУЧНАЯ НАСТРОЙКА ПРУЖИН",
             "Скорость анимации", "Плавнее ← → Быстрее",
             "Мягкость пружины", "Чётче ← → Мягче", "Норма", "Мягче +", "Чётче ",
             "Зум обоев", "1.00x (Выкл) → 1.15x",
             "Быстрое переключение (Fast-Settle)",
             "Убирает задержку хвоста <1px в Quick Switch и Недавних",
-            "Мягкий запуск + VPerf Boost",
-            "Плавное открытие (~320 мс) + ранний буст CPU/GPU для тяжёлых приложений",
+            "Мягкая кривая открытия (Soft-Open)",
+            "Плавное раскрытие (~320 мс) с мгновенным переходом альфы",
             "РАЗМЫТИЕ ПРИ ПЕРЕХОДЕ",
             "Выкл", "Лёгкое", "Сток",
-            "Рекомендуется «Лёгкое» или «Выкл» для максимальной плавности 120 Гц",
+            "Выберите «Сток», чтобы полностью сохранить родное размытие OriginOS",
             "ТЕКУЩИЕ ПАРАМЕТРЫ",
             "ОТКРЫТИЕ", "ЗАКРЫТИЕ", "ОБОИ И ДОМ", "СТАТУС",
-            "120 Гц · Fast-Settle", "120 Гц · Норма", "Выключено",
+            "120 Гц · Сток", "120 Гц · Fast-Settle", "120 Гц · Ручная", "Выключено",
+            "Сток · 120 Гц", "Сток OriginOS",
             "Логи отладки в LSPosed",
             "АВТОР И ИСХОДНЫЙ КОД",
             "Разработчик SmoothOrigin · GitHub",

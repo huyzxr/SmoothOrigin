@@ -63,6 +63,9 @@ public class MainActivity extends Activity {
     private boolean mUpdatingUi = false;
 
     private Switch mMasterSwitch;
+    private Switch mKeepStockSwitch;
+    private Switch mVperfSwitch;
+    private Switch mLowLatSwitch;
     private SeekBar mSpeedBar;
     private SeekBar mBounceBar;
     private SeekBar mZoomBar;
@@ -246,7 +249,7 @@ public class MainActivity extends Activity {
         headerRow.addView(headerCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView verPill = new TextView(this);
-        verPill.setText("v2.0.0");
+        verPill.setText("v2.1.0");
         verPill.setTextColor(mAccent);
         verPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         verPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -357,89 +360,69 @@ public class MainActivity extends Activity {
                 });
         root.addView(cardLook);
 
-        // === Card 3: Motion Tuning ===
-        LinearLayout cardTune = makeCard();
-        cardTune.addView(makeSectionTitle(mStr.secMotion));
+        // === Card 3: Stock-Preserving 120Hz Smoothness Engine ===
+        LinearLayout cardSmooth = makeCard();
+        cardSmooth.addView(makeSectionTitle(mStr.secSmooth));
 
-        mSpeedValue = new TextView(this);
-        mSpeedBar = addSliderRow(cardTune, mStr.speedTitle, mStr.speedHint, mSpeedValue, 130);
-        addDivider(cardTune);
+        mKeepStockSwitch = addSwitchRow(cardSmooth, mStr.keepStockTitle, mStr.keepStockDesc, false);
+        addDivider(cardSmooth);
+        mVperfSwitch = addSwitchRow(cardSmooth, mStr.vperfTitle, mStr.vperfDesc, true);
+        addDivider(cardSmooth);
+        mLowLatSwitch = addSwitchRow(cardSmooth, mStr.lowLatTitle, mStr.lowLatDesc, true);
+        root.addView(cardSmooth);
 
-        mBounceValue = new TextView(this);
-        mBounceBar = addSliderRow(cardTune, mStr.bounceTitle, mStr.bounceHint, mBounceValue, 20);
-        addDivider(cardTune);
+        // === Card 4 & 5: Optional Custom Spring & Blur Tuning (only shown when Keep Stock is OFF) ===
+        mSpeedBar = null;
+        mBounceBar = null;
+        mZoomBar = null;
+        mSpeedValue = null;
+        mBounceValue = null;
+        mZoomValue = null;
+        mFastSettleSwitch = null;
+        mSoftOpenSwitch = null;
 
-        mZoomValue = new TextView(this);
-        mZoomBar = addSliderRow(cardTune, mStr.zoomTitle, mStr.zoomHint, mZoomValue, 15);
-        addDivider(cardTune);
+        if (!mConfig.keepStockAnim) {
+            LinearLayout cardTune = makeCard();
+            cardTune.addView(makeSectionTitle(mStr.secMotion));
 
-        LinearLayout fastRow = new LinearLayout(this);
-        fastRow.setOrientation(LinearLayout.HORIZONTAL);
-        fastRow.setGravity(Gravity.CENTER_VERTICAL);
-        fastRow.setPadding(0, dp(6), 0, 0);
-        LinearLayout fastCol = new LinearLayout(this);
-        fastCol.setOrientation(LinearLayout.VERTICAL);
-        TextView fastTitle = new TextView(this);
-        fastTitle.setText(mStr.fastTitle);
-        fastTitle.setTextColor(mTextPrimary);
-        fastTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        TextView fastDesc = new TextView(this);
-        fastDesc.setText(mStr.fastDesc);
-        fastDesc.setTextColor(mTextSecondary);
-        fastDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        fastDesc.setPadding(0, dp(2), dp(8), 0);
-        fastCol.addView(fastTitle);
-        fastCol.addView(fastDesc);
-        fastRow.addView(fastCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        mFastSettleSwitch = new Switch(this);
-        fastRow.addView(mFastSettleSwitch);
-        cardTune.addView(fastRow);
-        addDivider(cardTune);
+            mSpeedValue = new TextView(this);
+            mSpeedBar = addSliderRow(cardTune, mStr.speedTitle, mStr.speedHint, mSpeedValue, 130);
+            addDivider(cardTune);
 
-        LinearLayout softRow = new LinearLayout(this);
-        softRow.setOrientation(LinearLayout.HORIZONTAL);
-        softRow.setGravity(Gravity.CENTER_VERTICAL);
-        softRow.setPadding(0, dp(4), 0, 0);
-        LinearLayout softCol = new LinearLayout(this);
-        softCol.setOrientation(LinearLayout.VERTICAL);
-        TextView softTitle = new TextView(this);
-        softTitle.setText(mStr.softOpenTitle);
-        softTitle.setTextColor(mTextPrimary);
-        softTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        TextView softDesc = new TextView(this);
-        softDesc.setText(mStr.softOpenDesc);
-        softDesc.setTextColor(mTextSecondary);
-        softDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        softDesc.setPadding(0, dp(2), dp(8), 0);
-        softCol.addView(softTitle);
-        softCol.addView(softDesc);
-        softRow.addView(softCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        mSoftOpenSwitch = new Switch(this);
-        softRow.addView(mSoftOpenSwitch);
-        cardTune.addView(softRow);
-        root.addView(cardTune);
+            mBounceValue = new TextView(this);
+            mBounceBar = addSliderRow(cardTune, mStr.bounceTitle, mStr.bounceHint, mBounceValue, 20);
+            addDivider(cardTune);
 
-        // === Card 4: Window Blur Mode ===
-        LinearLayout cardBlur = makeCard();
-        cardBlur.addView(makeSectionTitle(mStr.secBlur));
-        addSegmentedRow(
-                cardBlur,
-                new String[]{mStr.blurOff, mStr.blurSubtle, mStr.blurStock},
-                mConfig.blurMode,
-                idx -> {
-                    if (mUpdatingUi || mConfig.blurMode == idx) return;
-                    mConfig.blurMode = idx;
-                    saveAndBroadcast(false);
-                    buildUi();
-                    loadRealtimeGithubProfile(GITHUB_USER);
-                });
-        TextView blurHint = new TextView(this);
-        blurHint.setText(mStr.blurHint);
-        blurHint.setTextColor(mTextSecondary);
-        blurHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        blurHint.setPadding(dp(2), dp(8), dp(2), 0);
-        cardBlur.addView(blurHint);
-        root.addView(cardBlur);
+            mZoomValue = new TextView(this);
+            mZoomBar = addSliderRow(cardTune, mStr.zoomTitle, mStr.zoomHint, mZoomValue, 15);
+            addDivider(cardTune);
+
+            mFastSettleSwitch = addSwitchRow(cardTune, mStr.fastTitle, mStr.fastDesc, true);
+            addDivider(cardTune);
+            mSoftOpenSwitch = addSwitchRow(cardTune, mStr.softOpenTitle, mStr.softOpenDesc, true);
+            root.addView(cardTune);
+
+            LinearLayout cardBlur = makeCard();
+            cardBlur.addView(makeSectionTitle(mStr.secBlur));
+            addSegmentedRow(
+                    cardBlur,
+                    new String[]{mStr.blurOff, mStr.blurSubtle, mStr.blurStock},
+                    mConfig.blurMode,
+                    idx -> {
+                        if (mUpdatingUi || mConfig.blurMode == idx) return;
+                        mConfig.blurMode = idx;
+                        saveAndBroadcast(false);
+                        buildUi();
+                        loadRealtimeGithubProfile(GITHUB_USER);
+                    });
+            TextView blurHint = new TextView(this);
+            blurHint.setText(mStr.blurHint);
+            blurHint.setTextColor(mTextSecondary);
+            blurHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            blurHint.setPadding(dp(2), dp(8), dp(2), 0);
+            cardBlur.addView(blurHint);
+            root.addView(cardBlur);
+        }
 
         // === Card 5: Live Telemetry + Debug ===
         LinearLayout cardInfo = makeCard();
@@ -667,40 +650,56 @@ public class MainActivity extends Activity {
     private void syncUiFromConfig() {
         mUpdatingUi = true;
         mMasterSwitch.setChecked(mConfig.enabled);
-        mSpeedBar.setProgress(Math.round((mConfig.speedScale - 0.50f) * 100f));
-        mBounceBar.setProgress(Math.round((0.10f - mConfig.bounceOffset) * 100f));
-        mZoomBar.setProgress(Math.round((mConfig.wallpaperZoom - 1.00f) * 100f));
-        mFastSettleSwitch.setChecked(mConfig.fastSettle);
-        mSoftOpenSwitch.setChecked(mConfig.softOpen);
+        mKeepStockSwitch.setChecked(mConfig.keepStockAnim);
+        mVperfSwitch.setChecked(mConfig.vperfBoost);
+        mLowLatSwitch.setChecked(mConfig.lowLatency);
+        if (mSpeedBar != null) mSpeedBar.setProgress(Math.round((mConfig.speedScale - 0.50f) * 100f));
+        if (mBounceBar != null) mBounceBar.setProgress(Math.round((0.10f - mConfig.bounceOffset) * 100f));
+        if (mZoomBar != null) mZoomBar.setProgress(Math.round((mConfig.wallpaperZoom - 1.00f) * 100f));
+        if (mFastSettleSwitch != null) mFastSettleSwitch.setChecked(mConfig.fastSettle);
+        if (mSoftOpenSwitch != null) mSoftOpenSwitch.setChecked(mConfig.softOpen);
         mDebugSwitch.setChecked(mConfig.debugLog);
         updateLabels();
         mUpdatingUi = false;
     }
 
     private void updateLabels() {
-        mSpeedValue.setText(String.format(Locale.US, "%.2fx", mConfig.speedScale));
-        int softness = Math.round(-mConfig.bounceOffset * 100f);
-        if (softness == 0) {
-            mBounceValue.setText(mStr.bounceDefault);
-        } else if (softness > 0) {
-            mBounceValue.setText(mStr.bounceSoft + softness);
-        } else {
-            mBounceValue.setText(mStr.bounceFirm + softness);
+        if (mSpeedValue != null) {
+            mSpeedValue.setText(String.format(Locale.US, "%.2fx", mConfig.speedScale));
         }
-        mZoomValue.setText(String.format(Locale.US, "%.2fx", mConfig.wallpaperZoom));
+        if (mBounceValue != null) {
+            int softness = Math.round(-mConfig.bounceOffset * 100f);
+            if (softness == 0) {
+                mBounceValue.setText(mStr.bounceDefault);
+            } else if (softness > 0) {
+                mBounceValue.setText(mStr.bounceSoft + softness);
+            } else {
+                mBounceValue.setText(mStr.bounceFirm + softness);
+            }
+        }
+        if (mZoomValue != null) {
+            mZoomValue.setText(String.format(Locale.US, "%.2fx", mConfig.wallpaperZoom));
+        }
 
-        SmoothOriginConfig.Profile p = mConfig.getProfile();
-        mStatOpen.setText(String.format(Locale.US, "d=%.2f · k=%.0f",
-                mConfig.adjustDamping(p.openDamping[0], false),
-                mConfig.adjustStiffness(p.openStiffness[0])));
-        mStatClose.setText(String.format(Locale.US, "d=%.2f · k=%.0f",
-                mConfig.adjustDamping(p.closeDamping[0], false),
-                mConfig.adjustStiffness(p.closeStiffness[0])));
-        mStatZoom.setText(String.format(Locale.US, "%.2fx · %.0f%%",
-                mConfig.wallpaperZoom, p.homeIconEndScale * 100f));
-        mStatMode.setText(mConfig.enabled
-                ? (mConfig.fastSettle ? mStr.stateOnFast : mStr.stateOnStd)
-                : mStr.stateOff);
+        if (mConfig.keepStockAnim) {
+            mStatOpen.setText(mStr.statStock120);
+            mStatClose.setText(mStr.statStock120);
+            mStatZoom.setText(mStr.statStockHome);
+            mStatMode.setText(mConfig.enabled ? mStr.stateOnStock : mStr.stateOff);
+        } else {
+            SmoothOriginConfig.Profile p = mConfig.getProfile();
+            mStatOpen.setText(String.format(Locale.US, "d=%.2f · k=%.0f",
+                    mConfig.adjustDamping(p.openDamping[0], false),
+                    mConfig.adjustStiffness(p.openStiffness[0])));
+            mStatClose.setText(String.format(Locale.US, "d=%.2f · k=%.0f",
+                    mConfig.adjustDamping(p.closeDamping[0], false),
+                    mConfig.adjustStiffness(p.closeStiffness[0])));
+            mStatZoom.setText(String.format(Locale.US, "%.2fx · %.0f%%",
+                    mConfig.wallpaperZoom, p.homeIconEndScale * 100f));
+            mStatMode.setText(mConfig.enabled
+                    ? (mConfig.fastSettle ? mStr.stateOnFast : mStr.stateOnStd)
+                    : mStr.stateOff);
+        }
     }
 
     private void saveAllPrefs() {
@@ -731,17 +730,41 @@ public class MainActivity extends Activity {
             saveAndBroadcast(false);
         });
 
-        mFastSettleSwitch.setOnCheckedChangeListener((v, checked) -> {
+        mKeepStockSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mUpdatingUi) return;
-            mConfig.fastSettle = checked;
+            mConfig.keepStockAnim = checked;
+            saveAndBroadcast(false);
+            buildUi();
+            loadRealtimeGithubProfile(GITHUB_USER);
+        });
+
+        mVperfSwitch.setOnCheckedChangeListener((v, checked) -> {
+            if (mUpdatingUi) return;
+            mConfig.vperfBoost = checked;
             saveAndBroadcast(false);
         });
 
-        mSoftOpenSwitch.setOnCheckedChangeListener((v, checked) -> {
+        mLowLatSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mUpdatingUi) return;
-            mConfig.softOpen = checked;
+            mConfig.lowLatency = checked;
             saveAndBroadcast(false);
         });
+
+        if (mFastSettleSwitch != null) {
+            mFastSettleSwitch.setOnCheckedChangeListener((v, checked) -> {
+                if (mUpdatingUi) return;
+                mConfig.fastSettle = checked;
+                saveAndBroadcast(false);
+            });
+        }
+
+        if (mSoftOpenSwitch != null) {
+            mSoftOpenSwitch.setOnCheckedChangeListener((v, checked) -> {
+                if (mUpdatingUi) return;
+                mConfig.softOpen = checked;
+                saveAndBroadcast(false);
+            });
+        }
 
         mDebugSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mUpdatingUi) return;
@@ -770,9 +793,9 @@ public class MainActivity extends Activity {
                 saveAndBroadcast(false);
             }
         };
-        mSpeedBar.setOnSeekBarChangeListener(seekListener);
-        mBounceBar.setOnSeekBarChangeListener(seekListener);
-        mZoomBar.setOnSeekBarChangeListener(seekListener);
+        if (mSpeedBar != null) mSpeedBar.setOnSeekBarChangeListener(seekListener);
+        if (mBounceBar != null) mBounceBar.setOnSeekBarChangeListener(seekListener);
+        if (mZoomBar != null) mZoomBar.setOnSeekBarChangeListener(seekListener);
 
         btnReset.setOnClickListener(v -> {
             mConfig.resetDefaults();
@@ -977,6 +1000,35 @@ public class MainActivity extends Activity {
         tv.setPadding(dp(10), dp(10), dp(10), dp(10));
         tv.setBackground(makeRoundedRect(mSurfaceColor, mBorderColor, dp(12)));
         return tv;
+    }
+
+    private Switch addSwitchRow(LinearLayout parent, String title, String desc, boolean topPad) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        if (topPad) row.setPadding(0, dp(4), 0, 0);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText(title);
+        tvTitle.setTextColor(mTextPrimary);
+        tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        col.addView(tvTitle);
+
+        TextView tvDesc = new TextView(this);
+        tvDesc.setText(desc);
+        tvDesc.setTextColor(mTextSecondary);
+        tvDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvDesc.setPadding(0, dp(2), dp(8), 0);
+        col.addView(tvDesc);
+
+        row.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Switch sw = new Switch(this);
+        row.addView(sw);
+        parent.addView(row);
+        return sw;
     }
 
     private SeekBar addSliderRow(LinearLayout parent, String title, String hint, TextView valueView, int max) {
