@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="module_description">Плавные анимации 120 Гц открытия, закрытия и переключения приложений для OriginOS 6 (API 102)</string>
+    <string name="module_description">Плавное открытие и закрытие приложений в OriginOS 6. Системная анимация не меняется.</string>
 </resources>

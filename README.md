@@ -1,113 +1,63 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="SmoothOrigin Banner" width="100%" />
+<img src="docs/banner.svg" alt="SmoothOrigin" width="100%" />
 
-<br/>
-
-[![Version](https://img.shields.io/badge/Version-2.2.0-0EA5E9?style=for-the-badge&logo=android&logoColor=white)](https://github.com/huyzxr/SmoothOrigin/releases/latest)
-[![Target](https://img.shields.io/badge/OriginOS%206-Android%2014--16-10B981?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
-[![Framework](https://img.shields.io/badge/libxposed-API%20102-6366F1?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
-[![Languages](https://img.shields.io/badge/Languages-VI%20%7C%20EN%20%7C%20%E4%B8%AD%E6%96%87%20%7C%20RU-F59E0B?style=for-the-badge)](https://github.com/huyzxr/SmoothOrigin)
-[![License](https://img.shields.io/badge/License-MIT-64748B?style=for-the-badge)](LICENSE)
-
-<h3>Tối ưu hóa vật lý đóng, mở & chuyển đổi ứng dụng mượt mà 120Hz, chống khựng cho OriginOS 6</h3>
-
-[**📥 Tải bản phát hành mới nhất (APK)**](https://github.com/huyzxr/SmoothOrigin/releases/latest) · [**✨ Tính năng**](#-tính-năng-nổi-bật) · [**⚙️ Cài đặt**](#-hướng-dẫn-cài-đặt) · [**🏗️ Kiến trúc**](#️-kiến-trúc-kỹ-thuật)
+**Đóng mở app mượt trên OriginOS 6, giữ nguyên hiệu ứng gốc**
 
 </div>
 
----
+SmoothOrigin là mô-đun LSPosed (libxposed API 102) cho vivo / iQOO. Mô-đun giữ hình dáng và độ nảy gốc của hiệu ứng, chỉ giúp hệ thống vẽ kịp từng khung hình.
 
-## ✨ Tính năng nổi bật
+## Vì sao bị khựng
 
-**SmoothOrigin v2.2.0** là module **libxposed API 102** siêu nhẹ (~70 KB, không quảng cáo, không chạy nền, **không còn cảnh báo `legacy` trên LSPosed đời mới**) dành cho `com.bbk.launcher2` trên **OriginOS 6** (vivo / iQOO). Kết hợp **Giữ nguyên hoạt ảnh gốc OriginOS** khi dùng bình thường + **Chống nghẽn đa app thích ứng (Adaptive Burst Guard)** khi đóng mở liên tiếp nhiều app, giúp máy vừa giữ trọn nét đẹp hoạt ảnh gốc vừa không bao giờ bị khựng.
+Hai luồng của SurfaceFlinger ghép mọi khung hình: luồng chính và `RenderEngine`. Bộ lập lịch hay để chúng trên nhân CPU nhỏ, nơi một khung không kịp xong trước lần quét tiếp theo của màn hình 144 Hz (6,9 ms).
 
-| Tính năng | Mô tả chi tiết |
-| :--- | :--- |
-| **✨ Giữ nguyên hoạt ảnh gốc (Mặc định)** | Khi dùng bình thường, bảo toàn 100% đường cong lò xo, icon morph, độ mờ nền và Motion Blur gốc OriginOS 6 |
-| **⚡ Chống nghẽn mở nhiều app (Adaptive Burst)** | Khi đóng mở liên tiếp nhiều app (`< 1.4s`), tự động xả tải GPU blur chồng chéo & nhả đuôi vô hình `<2px` giúp SurfaceFlinger luôn giữ trọn 120Hz |
-| **🆕 Chuẩn mới libxposed API 102** | Sử dụng `io.github.libxposed:api:102` + `RemotePreferences` + `XposedService` — hiển thị nhãn **`API 102`** và xóa sạch cảnh báo vàng `legacy` trong LSPosed |
-| **🔥 Khóa mượt 120Hz & Giảm trễ 3→1 frame** | Chặn hạ tần số quét về 60/90Hz trong `QuickstepFpsManager`/`RefreshRateUtils`, giảm `DeferFrameCount` từ `3 → 1` frame giúp vuốt nhạy hơn ~16ms |
-| **🚀 Boost VPerf thông minh khi mở/chuyển app** | Gọi `QuickstepVPerfProxy.boostAsync(500)` ngay lúc chạm mở hoặc chuyển app nhanh (cooldown thích ứng 380ms/800ms chống quá nhiệt) |
-| **🎛️ Tùy chỉnh lò xo nâng cao (Tùy chọn)** | Tắt công tắc *Giữ nguyên hoạt ảnh gốc* để mở khóa toàn bộ thanh chỉnh tốc độ, độ êm lò xo, thu phóng hình nền, Fast-Settle và chế độ mờ |
-| **🔄 Đồng bộ Quick Switch & Đa nhiệm** | Tối ưu đồng thời SurfaceFlinger native (`_V_NRTransition`), Java `RectFSpringAnim`, `AnimationArgProvider` và `multiple.open/close` |
-| **🛡️ Vá lỗi kẹt 2000ms & Alpha** | Chặn lỗi treo watchdog `dyBlur` 2000ms và khóa damping `alpha >= 1.00` ngăn spam lỗi `invalid alpha` |
-| **🎛️ Live Reload & Buộc dừng 1 chạm** | Thay đổi thông số áp dụng ngay lập tức không cần reboot, tích hợp sẵn nút **Buộc dừng & khởi động lại Launcher** |
-| **🌍 Đa ngôn ngữ & Sáng/Tối** | Giao diện tối giản gọn nhẹ, hỗ trợ **Tiếng Việt · English · 中文 · Русский**, chuyển **Sáng / Tối / Hệ thống** tức thì và đồng bộ avatar GitHub thời gian thực |
-| **🪶 Siêu nhẹ · Zero Disk I/O** | Không đọc ổ đĩa trên luồng vẽ 120Hz — toàn bộ cấu hình nằm sẵn trên RAM và cập nhật qua Broadcast |
+Đo trên iQOO Z9 Turbo (V2352A), OriginOS 6, lúc mở và đóng 6 app liên tục:
 
----
+| Thời gian ghép một khung (trung vị) | Cả hai luồng trên nhân nhỏ | Cả hai luồng trên nhân lớn |
+| :-- | --: | --: |
+| Khung cần GPU ghép | 12,0 ms | 4,7 ms |
+| Khung không cần GPU | 5,2 ms | 1,9 ms |
 
-## 🏗️ Kiến trúc kỹ thuật (13 Hooks hoạt động)
+Đây là các khung trong cùng một bản ghi của hệ thống gốc, chia theo nhân mà hai luồng tình cờ nằm trên đó, không phải phép so sánh bật/tắt mô-đun.
 
-```mermaid
-flowchart LR
-    UI["SmoothOrigin App<br/>(Live Settings UI)"] -->|ACTION_RELOAD Broadcast| RAM["SmoothOriginConfig<br/>(In-Memory · Zero Disk I/O)"]
-    RAM --> H1["Hooks 1–2 · l.a & SF Native<br/>WindowTransition / LauncherAppTransition2 / n.l"]
-    RAM --> H2["Hooks 3–5 · Gesture & Home<br/>RectFSpringAnim / AnimationArgProvider / DragLayer"]
-    RAM --> H3["Hooks 6–7 · 120Hz Lock & Low-Latency<br/>QuickstepFpsManager / RefreshRateUtils / DeferFrameUtils"]
-    RAM --> H4["Hooks 8–9 · GPU Relief & Early Boost<br/>apptransition.b3 / writeToParcel / QuickstepVPerfProxy"]
-    H1 & H2 & H3 & H4 --> SF["OriginOS 6 SurfaceFlinger<br/>Silky 120Hz Output"]
-```
+## Cách hoạt động
 
-### Thông số vật lý (Chế độ Tùy chỉnh nâng cao · v2.2.0)
+**Trong hệ thống (`system_server`)**
 
-| Thành phần | Damping Ratio (`d`) | Stiffness (`k`) | Ghi chú |
-| :--- | :---: | :---: | :--- |
-| **Mở ứng dụng — Mở êm (Mặc định)** | `0.95 – 0.96` | `330 – 365` | Lướt êm ~320ms, chuyển alpha tức thì (`delay = 0ms`, `alpha k = 950`) + VPerf 550ms |
-| **Mở ứng dụng — Tiêu chuẩn** | `0.93 – 0.95` | `420 – 460` | Bung nhanh dứt khoát (`delay = 0ms`) khi tắt *Mở app êm* |
-| **Đóng ứng dụng (Close)** | `0.90 – 0.93` | `350 – 425` | Thu về icon êm ái, kết thúc dứt khoát (`~260–340ms`) |
-| **Chuyển app nhanh (Quick Switch)** | `>= 0.93` | `>= 460` | Không khựng khi vuốt ngang qua lại liên tục |
-| **Độ mờ Alpha** | `1.00` (khóa cứng) | `520 – 950` | Không overshoot ngoài `[0, 1]` |
-| **Hình nền & Màn hình chính** | `0.96 – 0.98` | `285 – 350` | Zoom nền nhẹ `1.05x`, thu phóng Home `94%` |
+- Giữ hai luồng đó trên các nhân lớn (3–7) bằng hàm `JniUtils.setThreadAffinity` có sẵn của vivo. OriginOS cũng gọi đúng hàm này, nhưng chỉ khi chia đôi màn hình.
+- Làm tương tự với dịch vụ hiển thị (composer), vì SurfaceFlinger phải chờ nó ở mỗi khung. Trong cùng bản ghi, phần việc của nó mất 2,6 ms trên nhân nhỏ và 1,3 ms trên nhân lớn (trung vị). Nếu máy không cho phép, phần còn lại vẫn chạy và app sẽ ghi rõ.
 
----
+**Trong màn hình chính (`com.bbk.launcher2`)**
 
-## ⚙️ Hướng dẫn cài đặt
+- Cho cửa sổ vừa đóng nhả lớp hình sớm hơn, khi chỉ còn lệch 1,5–2,2 px.
+- Bỏ lượt làm mờ từ 0 đến 0, vốn không hiện gì nhưng vẫn tốn GPU.
+- Vuốt vào đa nhiệm chỉ chờ 1 khung thay vì 3 trước khi nhả cửa sổ cũ.
 
-> [!IMPORTANT]
-> Yêu cầu máy **vivo / iQOO chạy OriginOS 6** (Android 14–16) đã root và cài **LSPosed hỗ trợ libxposed API 101/102** (Zygisk / ZygiskSU).
+Độ nảy, độ mờ và tần số quét do OriginOS tự quyết định.
 
-1. Tải tệp **`SmoothOrigin-v2.2.0.apk`** tại trang [**Releases**](https://github.com/huyzxr/SmoothOrigin/releases/latest) và cài đặt như ứng dụng bình thường.
-2. Mở **LSPosed Manager** → chọn mục **Mô-đun** → bật **SmoothOrigin**.
-3. Trong danh sách phạm vi (Scope), tích chọn **Trình khởi chạy hệ thống** (`com.bbk.launcher2`).
-4. Buộc dừng `com.bbk.launcher2` (hoặc khởi động lại máy).
-5. Mở ứng dụng **SmoothOrigin** để kiểm tra trạng thái `● LSPosed đang hoạt động` và tinh chỉnh theo sở thích:
-   - **Tốc độ chuyển động:** `0.50x – 1.80x`
-   - **Độ êm lò xo:** từ Đằm chắc đến Mềm nhẹ
-   - **Thu phóng hình nền:** `1.00x – 1.15x`
-   - **Hiệu ứng mờ khi chuyển app:** *Nhẹ & mượt* / *Tắt mờ hoàn toàn* / *Mặc định hệ thống*
-   - **Chuyển app nhanh không khựng (Fast-Settle):** Khuyên luôn bật
+## Cài đặt
 
----
+1. Cài APK.
+2. Trong LSPosed, bật **SmoothOrigin** với phạm vi **Khung hệ thống** và **màn hình chính**.
+3. Khởi động mềm một lần.
+4. Mở SmoothOrigin: ô trạng thái phải hiện **Đang hoạt động**.
 
-## 🛠️ Tự biên dịch từ mã nguồn (Build from Source)
+App không có công tắc. Muốn tắt thì tắt mô-đun trong LSPosed rồi khởi động mềm.
 
-Dự án không phụ thuộc Gradle nặng nề — biên dịch trực tiếp bằng `aapt2`, `javac` (Java 17), `d8` và `apksigner` trong chưa đầy 5 giây (tự động tải `libxposed:api/service/interface:102.0.0` từ Maven Central):
+## Giới hạn
+
+- Viết cho V2352A. Máy thiếu các hàm của vivo sẽ hiện "Máy này chưa dùng được".
+- Chưa đo so sánh bật/tắt, chưa đo ảnh hưởng tới pin và nhiệt độ.
+
+## Tự đóng gói
 
 ```bash
-git clone https://github.com/huyzxr/SmoothOrigin.git
-cd SmoothOrigin
-bash build.sh
+./build.sh
 ```
 
-File đầu ra đã ký v3 và căn chỉnh 4-byte (`resources.arsc` chuẩn Android 11–16) sẽ nằm tại `SmoothOrigin-v2.2.0.apk`.
+Cần Android SDK (build-tools 36.0.0, platform 28 và 36), `aapt2`, Java 17 trở lên và Python 3.
 
----
+## Tác giả
 
-## 👤 Tác giả & Giấy phép
-
-<table>
-  <tr>
-    <td align="center" width="110">
-      <a href="https://github.com/huyzxr">
-        <img src="https://github.com/huyzxr.png?size=160" width="84" height="84" alt="Avatar @huyzxr" />
-      </a>
-    </td>
-    <td>
-      <strong>Tác giả:</strong> <a href="https://github.com/huyzxr"><strong>@huyzxr</strong></a> <em>(avatar đồng bộ trực tiếp từ GitHub)</em><br/>
-      <strong>Mã nguồn mở:</strong> <a href="https://github.com/huyzxr/SmoothOrigin">github.com/huyzxr/SmoothOrigin</a><br/>
-      <strong>Giấy phép:</strong> <a href="LICENSE">MIT License</a> © 2026
-    </td>
-  </tr>
-</table>
+[@huyzxr](https://github.com/huyzxr) · [Giấy phép MIT](LICENSE)

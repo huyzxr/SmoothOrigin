@@ -47,7 +47,7 @@
     <line x1="960" y1="0" x2="960" y2="340"/>
   </g>
 
-  <!-- Decorative 120Hz Spring Physics Curves on the right -->
+  <!-- Decorative spring curves on the right -->
   <g fill="none">
     <path d="M 650 265 C 745 265, 765 92, 875 92 C 955 92, 985 165, 1140 148"
           stroke="url(#waveGrad)" stroke-width="4.5" stroke-linecap="round"/>
@@ -62,9 +62,9 @@
   <!-- Floating glass mini-card preview on right -->
   <g transform="translate(865, 200)">
     <rect width="265" height="92" rx="18" fill="#0F172A" fill-opacity="0.72" stroke="#38BDF8" stroke-opacity="0.28" stroke-width="1"/>
-    <text x="20" y="30" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">SURFACEFLINGER 120Hz</text>
-    <text x="20" y="53" fill="#E2E8F0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">damping: 0.93 · k: 440</text>
-    <text x="20" y="75" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">● Fast-Settle · Zero Hitch</text>
+    <text x="20" y="30" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">SURFACEFLINGER · V2352A</text>
+    <text x="20" y="53" fill="#E2E8F0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">cores 0-2 → 3-7</text>
+    <text x="20" y="75" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">12.0 ms → 4.7 ms / frame</text>
   </g>
 
   <!-- App Icon -->
@@ -79,7 +79,7 @@
   <!-- Brand Title & Subtitle -->
   <g transform="translate(232, 134)">
     <text x="0" y="0" fill="url(#titleGrad)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="56" font-weight="800" letter-spacing="-1">SmoothOrigin</text>
-    <text x="2" y="38" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="500">120Hz Silky-Smooth App Transitions for OriginOS 6</text>
+    <text x="2" y="38" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="500">Smooth app open and close for OriginOS 6</text>
 
     <!-- Feature pills -->
     <g transform="translate(0, 62)">
@@ -87,10 +87,10 @@
       <text x="72" y="20" text-anchor="middle" fill="#7DD3FC" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">libxposed API 102</text>
 
       <rect x="156" width="128" height="30" rx="15" fill="#10B981" fill-opacity="0.16" stroke="#34D399" stroke-opacity="0.45"/>
-      <text x="220" y="20" text-anchor="middle" fill="#6EE7B7" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Zero Disk I/O</text>
+      <text x="220" y="20" text-anchor="middle" fill="#6EE7B7" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Stock look</text>
 
       <rect x="296" width="128" height="30" rx="15" fill="#6366F1" fill-opacity="0.18" stroke="#818CF8" stroke-opacity="0.45"/>
-      <text x="360" y="20" text-anchor="middle" fill="#C7D2FE" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Fast-Settle 120Hz</text>
+      <text x="360" y="20" text-anchor="middle" fill="#C7D2FE" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">No launcher hooks</text>
     </g>
   </g>
 </svg>

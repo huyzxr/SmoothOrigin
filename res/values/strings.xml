@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="module_description">120Hz smooth app open, close &amp; quick-switch optimizer for OriginOS 6 (API 102)</string>
+    <string name="module_description">Smooth app open and close on OriginOS 6. Stock animations stay as they are.</string>
 </resources>
