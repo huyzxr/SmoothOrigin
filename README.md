@@ -4,6 +4,8 @@
 
 **Đóng mở app mượt trên OriginOS 6, giữ nguyên hiệu ứng gốc**
 
+🌐 **Tiếng Việt** · [English](README.en.md) · [简体中文](README.zh.md) · [Русский](README.ru.md)
+
 </div>
 
 SmoothOrigin là mô-đun LSPosed (libxposed API 102) cho vivo / iQOO chạy OriginOS 6. Mô-đun giữ hình dáng, độ nảy và độ mờ gốc của hiệu ứng, chỉ bỏ những chỗ khiến hệ thống vẽ không kịp.
