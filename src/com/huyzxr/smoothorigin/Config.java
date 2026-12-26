@@ -3,7 +3,7 @@ package com.huyzxr.smoothorigin;
 /** Names shared by the app and by the part that runs inside the system. */
 final class Config {
     /** Must match the manifest: tells the app whether the system still runs an older copy of the module. */
-    static final int VERSION = 310;
+    static final int VERSION = 320;
 
     static final String LAUNCHER = "com.bbk.launcher2";
     static final String SYSTEM_SCOPE = "system";
@@ -22,11 +22,10 @@ final class Config {
     /** The answer: result code ANSWERED and these extras. */
     static final int ANSWERED = 1;
     static final String REPLY_VERSION = "version";
-    /** False when the display service had to stay where the scheduler puts it. */
-    static final String REPLY_DISPLAY = "display";
-    static final String REPLY_CORES = "cores";
-    static final String REPLY_THREADS = "threads";
-    static final String REPLY_PROBLEM = "problem";
+    /** The position of each part's Part.State, in the order of AppStrings.parts. */
+    static final String REPLY_STATES = "states";
+    /** The same for a person with a shell. */
+    static final String REPLY_DETAILS = "details";
 
     private Config() {
     }

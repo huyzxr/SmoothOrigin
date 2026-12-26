@@ -35,7 +35,7 @@ import io.github.libxposed.service.XposedServiceHelper;
 /** The settings screen: shows whether the module works, and holds the look of the app itself. */
 public final class MainActivity extends Activity {
     private static final String AUTHOR = "huyzxr";
-    private static final List<String> SCOPE = List.of(Config.SYSTEM_SCOPE, Config.LAUNCHER);
+    private static final List<String> SCOPE = List.of(Config.SYSTEM_SCOPE);
     private static final int THEME_LIGHT = 1;
     private static final int THEME_DARK = 2;
     /** LSPosed connects a moment after the app has started. */
@@ -133,14 +133,10 @@ public final class MainActivity extends Activity {
 
     private void showStatus(Bundle reply) {
         if (reply != null && reply.getInt(Config.REPLY_VERSION) == Config.VERSION) {
-            String problem = reply.getString(Config.REPLY_PROBLEM);
-            if (problem != null) {
-                status(RED, text.unsupported, problem, null);
-            } else if (service != null && !isInScope()) {
+            if (service != null && !isInScope()) {
                 status(AMBER, text.noScope, text.noScopeText, this::askForScope);
             } else {
-                String cores = String.format(text.onText, reply.getString(Config.REPLY_CORES));
-                status(GREEN, text.on, reply.getBoolean(Config.REPLY_DISPLAY) ? cores : cores + " " + text.partText, null);
+                showParts(reply.getIntArray(Config.REPLY_STATES));
             }
         } else if (service != null) {
             if (isInScope()) {
@@ -154,6 +150,24 @@ public final class MainActivity extends Activity {
         } else {
             status(AMBER, text.noModule, text.noModuleText, null);
         }
+    }
+
+    /** One line for each improvement. */
+    private void showParts(int[] states) {
+        StringBuilder lines = new StringBuilder();
+        boolean some = false;
+        boolean all = true;
+        for (int i = 0; i < states.length; i++) {
+            Part.State state = Part.State.values()[states[i]];
+            some |= state == Part.State.ACTIVE;
+            all &= state != Part.State.UNAVAILABLE;
+            lines.append(i == 0 ? "" : "\n").append(state == Part.State.ACTIVE ? "✓  " : "–  ").append(text.parts[i]);
+            if (state != Part.State.ACTIVE) {
+                lines.append(" (").append(state == Part.State.NOT_NEEDED ? text.notNeeded : text.notPossible).append(')');
+            }
+        }
+        status(all ? GREEN : some ? AMBER : RED, all ? text.on : some ? text.partly : text.unsupported,
+                lines.toString(), null);
     }
 
     private static boolean isInScope() {
@@ -274,7 +288,8 @@ public final class MainActivity extends Activity {
         title.addView(statusDot, dot);
         title.addView(statusTitle);
         statusText = label("", 13, soft, false);
-        statusText.setPadding(0, dp(4), 0, 0);
+        statusText.setPadding(0, dp(6), 0, 0);
+        statusText.setLineSpacing(dp(4), 1);
         statusButton = button(text.noScopeButton, raised, accent, null);
         LinearLayout.LayoutParams below = fullWidth();
         below.topMargin = dp(12);
