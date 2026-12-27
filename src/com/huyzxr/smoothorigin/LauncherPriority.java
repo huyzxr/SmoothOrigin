@@ -41,7 +41,7 @@ final class LauncherPriority implements Part {
                 "reportEvent", int.class, int.class, String.class, int.class, boolean.class, Bundle.class);
         module.hook(report).intercept(chain -> {
             int duration = duration((int) chain.getArg(3), (boolean) chain.getArg(4), (Bundle) chain.getArg(5));
-            if (duration > 0 && Config.LAUNCHER.equals(chain.getArg(2)) && BoostCalls.isServiceOff()) {
+            if (duration > 0 && Config.LAUNCHER.equals(chain.getArg(2)) && BoostCalls.withoutService() == State.ACTIVE) {
                 prefer((int) chain.getArg(1), duration);
             }
             return chain.proceed();
@@ -50,7 +50,7 @@ final class LauncherPriority implements Part {
 
     @Override
     public State apply() throws ReflectiveOperationException {
-        return BoostCalls.isServiceOff() ? State.ACTIVE : State.NOT_NEEDED;
+        return BoostCalls.withoutService();
     }
 
     @Override

@@ -3,7 +3,7 @@ package com.huyzxr.smoothorigin;
 /** One improvement. The engine applies it again every minute, because the system may have undone it. */
 interface Part {
     /** The app receives the position, so the order must stay. */
-    enum State { ACTIVE, NOT_NEEDED, UNAVAILABLE }
+    enum State { ACTIVE, NOT_NEEDED, UNAVAILABLE, RESTING }
 
     State apply() throws ReflectiveOperationException;
 

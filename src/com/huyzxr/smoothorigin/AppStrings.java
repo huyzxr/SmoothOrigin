@@ -26,6 +26,7 @@ final class AppStrings {
     String partly;
     String running;
     String notNeeded;
+    String resting;
     String notPossible;
     String noModule;
     String noModuleText;
@@ -94,6 +95,7 @@ final class AppStrings {
         s.partly = "Hoạt động một phần";
         s.running = "%d phần đang chạy";
         s.notNeeded = "Không cần trên máy này";
+        s.resting = "Đang nghỉ, dịch vụ của vivo đã lo";
         s.notPossible = "Máy không cho phép";
         s.noModule = "Chưa bật trong LSPosed";
         s.noModuleText = "Mở LSPosed, bật SmoothOrigin cho Khung hệ thống, rồi khởi động mềm.";
@@ -174,6 +176,7 @@ final class AppStrings {
         s.partly = "Partly active";
         s.running = "%d improvements are running";
         s.notNeeded = "Not needed on this phone";
+        s.resting = "Resting, vivo's service takes care of it";
         s.notPossible = "Not possible on this phone";
         s.noModule = "Not enabled in LSPosed";
         s.noModuleText = "Open LSPosed, enable SmoothOrigin for System Framework, then do a soft reboot.";
@@ -256,6 +259,7 @@ final class AppStrings {
         s.partly = "部分生效";
         s.running = "%d 项优化正在运行";
         s.notNeeded = "此手机无需处理";
+        s.resting = "暂停中，由 vivo 的服务处理";
         s.notPossible = "此手机不支持";
         s.noModule = "未在 LSPosed 中启用";
         s.noModuleText = "打开 LSPosed，为“系统框架”启用 SmoothOrigin，然后软重启。";
@@ -329,6 +333,7 @@ final class AppStrings {
         s.partly = "Работает частично";
         s.running = "Активных улучшений: %d";
         s.notNeeded = "Не требуется на этом телефоне";
+        s.resting = "Отдыхает: этим занята служба vivo";
         s.notPossible = "Недоступно на этом телефоне";
         s.noModule = "Не включён в LSPosed";
         s.noModuleText = "Откройте LSPosed, включите SmoothOrigin для System Framework и сделайте мягкую перезагрузку.";

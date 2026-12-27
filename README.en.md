@@ -45,7 +45,7 @@ The module only runs inside `system_server` and leaves the home screen (`com.bbk
 | Lighter slow dimming | Sleeps until the next step. The final brightness and the number of steps stay the same |
 | Apps draw on the big cores | The same function `JniUtils.setThreadAffinity`, for the open app and the keyboard. Heavy apps were on the big cores already and change little |
 
-The third and fourth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Not needed on this phone".
+The third and fourth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Resting, vivo's service takes care of it".
 
 ## Results
 

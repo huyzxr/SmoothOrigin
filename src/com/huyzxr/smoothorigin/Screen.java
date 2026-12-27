@@ -167,6 +167,7 @@ final class Screen {
             switch (Part.State.values()[states[i]]) {
                 case ACTIVE -> mark(i, R.drawable.ic_check, Color.WHITE, GREEN, null);
                 case NOT_NEEDED -> mark(i, R.drawable.ic_minus, look.soft, look.raised, text.notNeeded);
+                case RESTING -> mark(i, R.drawable.ic_minus, look.soft, look.raised, text.resting);
                 case UNAVAILABLE -> mark(i, R.drawable.ic_alert, Color.WHITE, AMBER, text.notPossible);
             }
         }

@@ -45,7 +45,7 @@ Mô-đun chỉ chạy trong `system_server`, không can thiệp vào màn hình 
 | Chỉnh sáng ngầm nhẹ hơn | Ngủ tới nấc tiếp theo. Độ sáng cuối và số nấc không đổi |
 | Vẽ app trên nhân CPU lớn | Cũng hàm `JniUtils.setThreadAffinity`, cho app đang mở và bàn phím. App nặng vốn đã ở nhân lớn nên ít thay đổi |
 
-Phần thứ ba và thứ tư chỉ làm việc khi dịch vụ `vivo-vperf-hal-1-0` đang tắt. Dịch vụ đang chạy thì app ghi "Không cần trên máy này".
+Phần thứ ba và thứ tư chỉ làm việc khi dịch vụ `vivo-vperf-hal-1-0` đang tắt. Dịch vụ đang chạy thì app ghi "Đang nghỉ, dịch vụ của vivo đã lo".
 
 ## Kết quả
 

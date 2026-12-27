@@ -16,17 +16,22 @@ final class BoostCalls implements Part {
     BoostCalls() throws ReflectiveOperationException {
     }
 
-    /** False as well on a phone that never had the service. */
-    static boolean isServiceOff() throws ReflectiveOperationException {
-        return "stopped".equals(Sys.serviceState("vivo-vperf-hal-1-0"));
+    /** Whether there is something to do for the parts that step in while the service is off. */
+    static State withoutService() throws ReflectiveOperationException {
+        return switch (Sys.serviceState("vivo-vperf-hal-1-0")) {
+            case "stopped" -> State.ACTIVE;
+            case "running" -> State.RESTING;
+            default -> State.NOT_NEEDED;
+        };
     }
 
     @Override
     public State apply() throws ReflectiveOperationException {
-        boolean off = isServiceOff();
+        State state = withoutService();
+        boolean off = state == State.ACTIVE;
         blocked.setBoolean(null, wasBlocked || off);
         supported.setBoolean(null, wasSupported && !off);
-        return off ? State.ACTIVE : State.NOT_NEEDED;
+        return state;
     }
 
     @Override
