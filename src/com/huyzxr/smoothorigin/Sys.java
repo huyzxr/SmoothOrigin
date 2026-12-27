@@ -34,6 +34,12 @@ final class Sys {
         }
     }
 
+    /** What init says about a service: running, stopped, or nothing when the phone does not have it. */
+    static String serviceState(String service) throws ReflectiveOperationException {
+        return (String) Class.forName("android.os.SystemProperties")
+                .getMethod("get", String.class).invoke(null, "init.svc." + service);
+    }
+
     static List<Integer> threads(int pid) {
         return numbersIn("/proc/" + pid + "/task");
     }

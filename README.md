@@ -12,6 +12,8 @@ SmoothOrigin là mô-đun LSPosed (libxposed API 102) cho vivo / iQOO chạy Ori
 
 > **Chỉ dành cho OriginOS 6 (Android 16).** Mới chạy thử trên iQOO Z9 Turbo (V2352A). Chưa thử trên OriginOS 5 và 7.
 
+> **Bắt buộc có [Thermal Killer](https://github.com/huyzxr/vivo-iqoo-thermal-killer/releases/latest) để mượt nhất.** Mô-đun root này dừng dịch vụ nhiệt của vivo, thứ hạ xung khi máy nóng. Máy có thể nóng và tốn pin hơn. Thiếu nó, app hiện nút tải, các phần của SmoothOrigin vẫn chạy.
+
 ## Vì sao bị khựng
 
 Các số dưới đây đo trên iQOO Z9 Turbo (V2352A), OriginOS 6, trong một bản ghi 46,5 giây mở và đóng 6 app liên tục, khi chưa có mô-đun. Máy này đã tắt dịch vụ tăng tốc của vivo bằng một mô-đun bỏ giới hạn nhiệt.
@@ -36,13 +38,14 @@ Mô-đun chỉ chạy trong `system_server`, không can thiệp vào màn hình 
 | Phần | Cách làm |
 | :-- | :-- |
 | Ghép hình trên nhân CPU lớn | Hàm `JniUtils.setThreadAffinity` có sẵn của vivo. OriginOS cũng dùng, nhưng chỉ khi chia đôi màn hình |
-| Đưa hình ra màn hình trên nhân CPU lớn | Công tắc `/sys/rsc/rsc_boost` có sẵn trong nhân của vivo |
-| Ưu tiên màn hình chính khi mở, đóng app | Hàm `RTUtils.setThreadRT` với đúng các giá trị OriginOS dùng khi mở app, từ lúc chạm tới hết hiệu ứng |
-| Không chờ dịch vụ tăng tốc đã tắt | Yêu cầu trả lời ngay, như ở các app không được dùng dịch vụ |
+| Xuất hình trên nhân CPU lớn | Công tắc `/sys/rsc/rsc_boost` có sẵn trong nhân của vivo |
+| Ưu tiên hiệu ứng mở, đóng app | Hàm `RTUtils.setThreadRT` với đúng các giá trị OriginOS dùng khi mở app, từ lúc chạm tới hết hiệu ứng |
+| Không chờ dịch vụ đã tắt | Yêu cầu trả lời ngay, như ở các app không được dùng dịch vụ |
 | Bỏ thống kê ngầm của Android | Gỡ `LooperStats`. Thống kê pin theo app không bị ảnh hưởng |
 | Chỉnh sáng ngầm nhẹ hơn | Ngủ tới nấc tiếp theo. Độ sáng cuối và số nấc không đổi |
+| Vẽ app trên nhân CPU lớn | Cũng hàm `JniUtils.setThreadAffinity`, cho app đang mở và bàn phím. App nặng vốn đã ở nhân lớn nên ít thay đổi |
 
-Phần thứ ba và thứ tư chỉ làm việc khi dịch vụ `vivo-vperf-hal-1-0` đang tắt. Dịch vụ đang chạy thì app ghi "không cần".
+Phần thứ ba và thứ tư chỉ làm việc khi dịch vụ `vivo-vperf-hal-1-0` đang tắt. Dịch vụ đang chạy thì app ghi "Không cần trên máy này".
 
 ## Kết quả
 
@@ -52,22 +55,26 @@ Phần thứ ba và thứ tư chỉ làm việc khi dịch vụ `vivo-vperf-hal-
 | :-- | --: | --: |
 | Khung hình bị lỡ, toàn máy | 7,25% của 358.332 khung | 2,49% của 105.846 khung |
 | Khung hình bị trễ, màn hình chính | 14,3% của 14.534 khung | 8,5% của 25.161 khung |
+| Thời gian vẽ một khung ở app nhẹ (trung vị) | 15,6 ms | 11,3 ms |
 
-Việc làm trước và sau không giống hẳn nhau, nên các số này chỉ để tham khảo.
+Hai dòng đầu đo với bản 3.2.0. Dòng cuối đo với bản 3.3.0, trong các bản ghi 60 giây. Việc làm trước và sau không giống hẳn nhau, nên các số này chỉ để tham khảo.
 
 ## Cài đặt
 
-1. Cài APK.
-2. Trong LSPosed, bật **SmoothOrigin** với phạm vi **Khung hệ thống**.
-3. Khởi động mềm một lần.
-4. Mở SmoothOrigin: ô trạng thái phải hiện **Đang hoạt động**.
+1. Cài [Thermal Killer](https://github.com/huyzxr/vivo-iqoo-thermal-killer/releases/latest) trong trình quản lý root, để công tắc đầu tiên của nó bật.
+2. Cài APK.
+3. Trong LSPosed, bật **SmoothOrigin** với phạm vi **Khung hệ thống**.
+4. Khởi động mềm một lần.
+5. Mở SmoothOrigin: ô trạng thái phải hiện **Đang hoạt động**.
+
+Khi GitHub có bản phát hành mới, app hiện thẻ báo bản mới, chạm vào để mở trang tải.
 
 App không có công tắc. Muốn tắt thì tắt mô-đun trong LSPosed rồi khởi động mềm. Riêng phần đưa hình ra màn hình chỉ trở về như cũ sau khi khởi động lại hẳn máy.
 
 ## Giới hạn
 
-- Chỉ dành cho OriginOS 6. Máy thiếu hàm nào của vivo thì phần đó hiện "máy không cho phép", các phần khác vẫn chạy.
-- Chưa hỗ trợ chip không có nhân CPU nhỏ, như Snapdragon 8 Elite: việc ghép hình sẽ bị dồn vào 2 nhân.
+- Chỉ dành cho OriginOS 6. Máy thiếu hàm nào của vivo thì phần đó hiện "Máy không cho phép", các phần khác vẫn chạy.
+- Chip không có nhân CPU nhỏ, như Snapdragon 8 Elite: phần ghép hình và phần vẽ app tự nghỉ, để không dồn việc vào 2 nhân. Chưa thử trên các chip này.
 - Một lần, khi đổi app rất nhanh, hàng đợi tin nhắn của hệ thống đầy trong chốc lát và Google Play Services bị văng. Chưa rõ có liên quan tới mô-đun không.
 - Chưa đo ảnh hưởng tới pin và nhiệt độ.
 

@@ -34,10 +34,10 @@ mkdir -p "$OUT/classes" "$OUT/dex"
 
 echo "[1/4] resources"
 /usr/bin/aapt2 compile --dir "$ROOT/res" -o "$OUT/res.zip"
-/usr/bin/aapt2 link -o "$OUT/base.apk" -I "$ANDROID_RES" --manifest "$ROOT/AndroidManifest.xml" "$OUT/res.zip"
+/usr/bin/aapt2 link -o "$OUT/base.apk" --java "$OUT/gen" -I "$ANDROID_RES" --manifest "$ROOT/AndroidManifest.xml" "$OUT/res.zip"
 
 echo "[2/4] classes"
-find "$ROOT/src" -name '*.java' > "$OUT/sources.txt"
+find "$ROOT/src" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 javac -Xlint:all,-options,-processing,-serial,-classfile,-deprecation -source 17 -target 17 -encoding UTF-8 \
   -classpath "$ANDROID:$LIB/libxposed-api-102.jar:$LIB/libxposed-service-102.jar:$LIB/libxposed-interface-102.jar" \
   -d "$OUT/classes" @"$OUT/sources.txt"

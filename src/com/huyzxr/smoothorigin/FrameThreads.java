@@ -1,9 +1,7 @@
 package com.huyzxr.smoothorigin;
 
-import java.io.File;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import io.github.libxposed.api.XposedModule;
@@ -16,14 +14,11 @@ final class FrameThreads implements Part {
     private static final String PROGRAM = "/system/bin/surfaceflinger";
     private static final String DRAWING_THREAD = "RenderEngine";
 
-    private final int[] cores = bigCores();
-    private final Method setAffinity;
+    private final BigCores cores;
     private int pid;
 
     FrameThreads(XposedModule module, ClassLoader system) throws ReflectiveOperationException {
-        setAffinity = Class.forName("com.vivo.services.qos.util.JniUtils", true, system)
-                .getDeclaredMethod("setThreadAffinity", int.class, int[].class);
-        setAffinity.setAccessible(true);
+        cores = new BigCores(system);
         followSplitScreen(module, system);
     }
 
@@ -47,10 +42,13 @@ final class FrameThreads implements Part {
 
     @Override
     public State apply() throws ReflectiveOperationException {
+        if (!cores.areEnough()) {
+            return State.NOT_NEEDED;
+        }
         List<Integer> threads = threads();
         boolean moved = threads.size() > 1;
         for (int tid : threads) {
-            moved &= Integer.valueOf(0).equals(setAffinity.invoke(null, tid, cores));
+            moved &= cores.keep(tid);
         }
         return moved ? State.ACTIVE : State.UNAVAILABLE;
     }
@@ -78,22 +76,5 @@ final class FrameThreads implements Part {
             }
         }
         return found;
-    }
-
-    /** The cores faster than the slowest group, for example 3 to 7, or all of them if there is only one group. */
-    private static int[] bigCores() {
-        List<Integer> speed = new ArrayList<>();
-        for (int cpu = 0; new File("/sys/devices/system/cpu/cpu" + cpu).exists(); cpu++) {
-            speed.add(Integer.parseInt(Sys.read("/sys/devices/system/cpu/cpu" + cpu + "/cpu_capacity").trim()));
-        }
-        int slowest = Collections.min(speed);
-        boolean mixed = Collections.max(speed) > slowest;
-        List<Integer> cores = new ArrayList<>();
-        for (int cpu = 0; cpu < speed.size(); cpu++) {
-            if (!mixed || speed.get(cpu) > slowest) {
-                cores.add(cpu);
-            }
-        }
-        return cores.stream().mapToInt(Integer::intValue).toArray();
     }
 }

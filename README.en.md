@@ -12,6 +12,8 @@ SmoothOrigin is an LSPosed module (libxposed API 102) for vivo / iQOO phones on 
 
 > **OriginOS 6 (Android 16) only.** So far it has only run on an iQOO Z9 Turbo (V2352A). It has not been tried on OriginOS 5 or 7.
 
+> **[Thermal Killer](https://github.com/huyzxr/vivo-iqoo-thermal-killer/releases/latest) is required for the smoothest result.** This root module stops vivo's thermal services, which lower the clocks of a warm phone. The phone may get hotter and use more battery. Without it, the app shows a download button and the parts of SmoothOrigin still run.
+
 ## Why it stutters
 
 The numbers below come from one 46.5-second recording on an iQOO Z9 Turbo (V2352A) with OriginOS 6, opening and closing 6 apps in a row without SmoothOrigin. On this phone, another module that removes thermal limits has switched off vivo's boost service.
@@ -35,14 +37,15 @@ The module only runs inside `system_server` and leaves the home screen (`com.bbk
 
 | Part | How |
 | :-- | :-- |
-| Frames are composed on the big cores | vivo's own function `JniUtils.setThreadAffinity`. OriginOS uses it too, but only for split screen |
-| Frames reach the display from the big cores | The switch `/sys/rsc/rsc_boost`, already present in vivo's kernel |
-| Home screen goes first while apps open and close | `RTUtils.setThreadRT` with exactly the values OriginOS uses when an app opens, from the first touch to the end of the animation |
-| No waiting for the boost service that is off | Requests return at once, as they do in apps that are not allowed to use the service |
-| Android's background statistics are off | Removes `LooperStats`. Battery statistics per app are not affected |
-| Slow dimming takes less work | Sleeps until the next step. The final brightness and the number of steps stay the same |
+| Composing on the big cores | vivo's own function `JniUtils.setThreadAffinity`. OriginOS uses it too, but only for split screen |
+| Display output on the big cores | The switch `/sys/rsc/rsc_boost`, already present in vivo's kernel |
+| Open and close effects go first | `RTUtils.setThreadRT` with exactly the values OriginOS uses when an app opens, from the first touch to the end of the animation |
+| No wait for a stopped service | Requests return at once, as they do in apps that are not allowed to use the service |
+| No background statistics | Removes `LooperStats`. Battery statistics per app are not affected |
+| Lighter slow dimming | Sleeps until the next step. The final brightness and the number of steps stay the same |
+| Apps draw on the big cores | The same function `JniUtils.setThreadAffinity`, for the open app and the keyboard. Heavy apps were on the big cores already and change little |
 
-The third and fourth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "not needed".
+The third and fourth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Not needed on this phone".
 
 ## Results
 
@@ -52,22 +55,26 @@ Measured on a V2352A with Android's own counters during normal use:
 | :-- | --: | --: |
 | Missed frames, whole system | 7.25% of 358,332 frames | 2.49% of 105,846 frames |
 | Late frames, home screen | 14.3% of 14,534 frames | 8.5% of 25,161 frames |
+| Time to draw a frame in a light app (median) | 15.6 ms | 11.3 ms |
 
-The phone was not used in exactly the same way before and after, so take these numbers as a rough guide.
+The first two rows were measured with version 3.2.0, the last one with version 3.3.0 in 60-second recordings. The phone was not used in exactly the same way before and after, so take these numbers as a rough guide.
 
 ## Installation
 
-1. Install the APK.
-2. In LSPosed, enable **SmoothOrigin** with the scope **System Framework**.
-3. Do one soft reboot.
-4. Open SmoothOrigin: the status must say **Active**.
+1. Install [Thermal Killer](https://github.com/huyzxr/vivo-iqoo-thermal-killer/releases/latest) in your root manager and leave its first switch on.
+2. Install the APK.
+3. In LSPosed, enable **SmoothOrigin** with the scope **System Framework**.
+4. Do one soft reboot.
+5. Open SmoothOrigin: the status must say **Active**.
+
+When there is a new release on GitHub, the app shows a card for it. Tap the card to open the download page.
 
 The app has no switch. To turn it off, disable the module in LSPosed and do a soft reboot. One exception: the part that sends frames to the display only goes back to normal after a full reboot.
 
 ## Limits
 
-- OriginOS 6 only. If a phone lacks one of vivo's functions, that part says "not possible on this phone" and the others still run.
-- Chips without small CPU cores, such as the Snapdragon 8 Elite, are not supported yet: composing frames would be squeezed onto 2 cores.
+- OriginOS 6 only. If a phone lacks one of vivo's functions, that part says "Not possible on this phone" and the others still run.
+- Chips without small CPU cores, such as the Snapdragon 8 Elite: the parts for composing and for drawing apps stay off, so that the work is not squeezed onto 2 cores. Not tried on such chips yet.
 - Once, while apps were switched very quickly, the system's message queue filled up for a moment and Google Play Services crashed. It is not clear yet whether the module has anything to do with it.
 - The effect on battery and temperature has not been measured.
 

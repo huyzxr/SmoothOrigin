@@ -18,8 +18,7 @@ final class BoostCalls implements Part {
 
     /** False as well on a phone that never had the service. */
     static boolean isServiceOff() throws ReflectiveOperationException {
-        return "stopped".equals(Class.forName("android.os.SystemProperties")
-                .getMethod("get", String.class).invoke(null, "init.svc.vivo-vperf-hal-1-0"));
+        return "stopped".equals(Sys.serviceState("vivo-vperf-hal-1-0"));
     }
 
     @Override

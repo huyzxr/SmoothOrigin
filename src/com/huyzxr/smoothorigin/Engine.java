@@ -120,6 +120,7 @@ final class Engine {
         add("boost calls", BoostCalls::new);
         add("message statistics", MessageStatistics::new);
         add("slow dimming", () -> new SlowDimming(module, system));
+        add("drawing threads", () -> new DrawingThreads(module, system));
         refresh();
     }
 
@@ -165,11 +166,24 @@ final class Engine {
             states[i] = entry.state.ordinal();
             details.append(entry.name).append(": ").append(entry.state).append(entry.part.details()).append("; ");
         }
+        boolean thermalKiller = isThermalKillerWorking();
+        details.append("thermal killer: ").append(thermalKiller);
         Bundle reply = new Bundle();
         reply.putInt(Config.REPLY_VERSION, Config.VERSION);
         reply.putIntArray(Config.REPLY_STATES, states);
+        reply.putBoolean(Config.REPLY_THERMAL_KILLER, thermalKiller);
         reply.putString(Config.REPLY_DETAILS, details.toString());
         return reply;
+    }
+
+    /** When it cannot be told, the app does not ask for something that may be there. */
+    private boolean isThermalKillerWorking() {
+        try {
+            return ThermalKiller.isWorking();
+        } catch (ReflectiveOperationException e) {
+            log("The thermal services could not be checked", e);
+            return true;
+        }
     }
 
     private void restartLauncher() {

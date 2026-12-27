@@ -1,8 +1,9 @@
 package com.huyzxr.smoothorigin;
 
+import java.util.List;
 import java.util.Locale;
 
-/** Texts of the settings screen in Vietnamese, English, Chinese and Russian. */
+/** Texts of the app in Vietnamese, English, Chinese and Russian. */
 final class AppStrings {
     private static final int SYSTEM = 0;
     private static final int VI = 1;
@@ -10,13 +11,20 @@ final class AppStrings {
     private static final int ZH = 3;
     private static final int RU = 4;
 
+    /** What the module improves: its name, why that makes the phone smoother, a measured value and what it stands for. */
+    record Improvement(String name, String why, String value, String meaning) {
+    }
+
+    final Locale locale;
+    /** In the order the system part reports them. */
+    List<Improvement> improvements;
+
     String subtitle;
 
     String checking;
     String on;
     String partly;
-    /** What the module improves, in the order the system part reports it. */
-    String[] parts;
+    String running;
     String notNeeded;
     String notPossible;
     String noModule;
@@ -24,21 +32,40 @@ final class AppStrings {
     String noScope;
     String noScopeText;
     String noScopeButton;
+    String noKiller;
+    String noKillerText;
+    String noKillerButton;
     String restart;
     String restartText;
     String unsupported;
+    String unsupportedText;
 
+    String update;
+    String updateText;
+
+    String why;
+    String whyText;
+    String measured;
+
+    String sources;
+    String author;
+    String sourceCode;
+    String thermalKiller;
+    String originGenie;
+    String version;
+
+    String settings;
     String theme;
     String language;
     String system;
     String light;
     String dark;
-
     String launcherButton;
     String launcherDone;
     String launcherByHand;
 
-    private AppStrings() {
+    private AppStrings(String language) {
+        locale = Locale.forLanguageTag(language);
     }
 
     static AppStrings of(int choice) {
@@ -60,29 +87,74 @@ final class AppStrings {
     }
 
     private static AppStrings vi() {
-        AppStrings s = new AppStrings();
-        s.subtitle = "Đóng mở app mượt, giữ hiệu ứng gốc";
+        AppStrings s = new AppStrings("vi");
+        s.subtitle = "Mượt hơn, giữ hiệu ứng gốc";
         s.checking = "Đang kiểm tra…";
         s.on = "Đang hoạt động";
         s.partly = "Hoạt động một phần";
-        s.parts = new String[]{
-                "Ghép hình trên nhân CPU lớn",
-                "Đưa hình ra màn hình trên nhân CPU lớn",
-                "Ưu tiên màn hình chính khi mở, đóng app",
-                "Không chờ dịch vụ tăng tốc đã tắt",
-                "Bỏ thống kê ngầm của Android",
-                "Chỉnh sáng ngầm nhẹ hơn",
-        };
-        s.notNeeded = "không cần";
-        s.notPossible = "máy không cho phép";
+        s.running = "%d phần đang chạy";
+        s.notNeeded = "Không cần trên máy này";
+        s.notPossible = "Máy không cho phép";
         s.noModule = "Chưa bật trong LSPosed";
         s.noModuleText = "Mở LSPosed, bật SmoothOrigin cho Khung hệ thống, rồi khởi động mềm.";
         s.noScope = "Thiếu phạm vi";
         s.noScopeText = "Mô-đun chỉ cần Khung hệ thống.";
         s.noScopeButton = "Thêm phạm vi";
+        s.noKiller = "Cần cài Thermal Killer";
+        s.noKillerText = "Bắt buộc để máy mượt nhất. Mô-đun root này dừng dịch vụ nhiệt của vivo, thứ hạ xung khi máy nóng. "
+                + "Máy có thể nóng và tốn pin hơn. Đã cài rồi thì bật công tắc đầu tiên của nó.";
+        s.noKillerButton = "Tải Thermal Killer";
         s.restart = "Cần khởi động mềm";
         s.restartText = "Mô-đun bắt đầu chạy sau khi hệ thống khởi động lại một lần.";
         s.unsupported = "Máy này chưa dùng được";
+        s.unsupportedText = "Mô-đun chỉ dành cho OriginOS 6.";
+        s.update = "Có bản mới %s";
+        s.updateText = "Chạm để mở trang tải";
+        s.why = "Vì sao mượt hơn";
+        s.whyText = "Màn hình %1$d Hz chỉ cho mỗi khung hình %2$.1f ms, trễ hơn là bạn thấy khựng. "
+                + "Chạm từng mục để xem vì sao nó giúp mượt hơn.";
+        s.measured = "Số đo trên iQOO Z9 Turbo (V2352A), OriginOS 6.";
+        s.improvements = List.of(
+                new Improvement("Ghép hình trên nhân CPU lớn",
+                        "Mọi thứ trên màn hình được ghép lại thành từng khung hình. Hệ thống hay giao việc này cho nhân "
+                                + "CPU nhỏ, chậm hơn, nên khung nặng bị trễ và hình khựng. Mô-đun giữ việc ghép trên nhân "
+                                + "lớn, nên khung xong kịp giờ.",
+                        "12,0 → 4,7 ms", "để ghép một khung nặng"),
+                new Improvement("Xuất hình trên nhân CPU lớn",
+                        "Ghép xong, khung hình còn phải qua dịch vụ hiển thị rồi mới hiện lên, và khung nào cũng phải "
+                                + "chờ nó. Mô-đun giữ dịch vụ này trên nhân lớn, nên mỗi khung chờ ít hơn.",
+                        "2,6 → 1,3 ms", "phải chờ ở mỗi khung"),
+                new Improvement("Ưu tiên hiệu ứng mở, đóng app",
+                        "Hiệu ứng mở và đóng app do màn hình chính vẽ. Lúc đóng app, nó phải xếp hàng sau việc khác của "
+                                + "máy nên hiệu ứng khựng. Mô-đun cho nó chạy trước, từ lúc bạn chạm tới khi hiệu ứng "
+                                + "xong.",
+                        "85 ms", "phải xếp hàng mỗi lần đóng app, khi chưa có mô-đun"),
+                new Improvement("Không chờ dịch vụ đã tắt",
+                        "Khi dịch vụ tăng tốc của vivo bị tắt, OriginOS vẫn đi tìm nó liên tục, ngay giữa lúc mở và đóng "
+                                + "app. Mô-đun báo ngay là không có, nên hệ thống không mất thời gian chờ.",
+                        "hơn 2000 lần", "đi tìm trong 46 giây, khi chưa có mô-đun"),
+                new Improvement("Bỏ thống kê ngầm của Android",
+                        "Android bấm giờ từng tin nhắn nội bộ của hệ thống để người lập trình xem. Mỗi lần ghi, các việc "
+                                + "trong hệ thống phải chờ nhau. Mô-đun tắt phần ghi này, nên chúng không còn cản nhau. "
+                                + "Thống kê pin vẫn như cũ.",
+                        "hơn 1200 lần", "phải chờ nhau trong 46 giây, khi chưa có mô-đun"),
+                new Improvement("Chỉnh sáng ngầm nhẹ hơn",
+                        "Sau mỗi lần chuyển app, OriginOS chỉnh sáng từng nấc rất nhỏ trong khoảng 10 giây và đánh thức "
+                                + "phần hiển thị ở mọi khung hình. Mô-đun cho nó ngủ tới nấc tiếp theo, nên máy rảnh hơn "
+                                + "để vẽ. Độ sáng cuối không đổi.",
+                        "376 → 26 lần", "đánh thức cho 25 nấc sáng, khi chạy thử"),
+                new Improvement("Vẽ app trên nhân CPU lớn",
+                        "Khi chỉ có ít thứ để vẽ, hệ thống để việc vẽ cho nhân nhỏ dù nhân lớn đang rảnh. Mô-đun giữ app "
+                                + "đang mở và bàn phím trên nhân lớn, nên app nhẹ vẽ xong sớm hơn. App nặng vốn đã ở đó "
+                                + "nên ít thay đổi.",
+                        "15,6 → 11,3 ms", "để vẽ một khung ở app nhẹ"));
+        s.sources = "Nguồn";
+        s.author = "Tác giả";
+        s.sourceCode = "Mã nguồn của mô-đun này";
+        s.thermalKiller = "Mô-đun root bắt buộc: dừng dịch vụ nhiệt của vivo";
+        s.originGenie = "Hiệu ứng mở, đóng app kiểu thần đèn. Chạy cùng mô-đun này được. Bản gốc của rDev.";
+        s.version = "Phiên bản %s";
+        s.settings = "Cài đặt";
         s.theme = "Nền";
         s.language = "Ngôn ngữ";
         s.system = "Hệ thống";
@@ -95,29 +167,76 @@ final class AppStrings {
     }
 
     private static AppStrings en() {
-        AppStrings s = new AppStrings();
-        s.subtitle = "Smooth app open and close, stock animations";
+        AppStrings s = new AppStrings("en");
+        s.subtitle = "Smoother, same stock look";
         s.checking = "Checking…";
         s.on = "Active";
         s.partly = "Partly active";
-        s.parts = new String[]{
-                "Frames are composed on the big cores",
-                "Frames reach the display from the big cores",
-                "Home screen goes first while apps open and close",
-                "No waiting for the boost service that is off",
-                "Android's background statistics are off",
-                "Slow dimming takes less work",
-        };
-        s.notNeeded = "not needed";
-        s.notPossible = "not possible on this phone";
+        s.running = "%d improvements are running";
+        s.notNeeded = "Not needed on this phone";
+        s.notPossible = "Not possible on this phone";
         s.noModule = "Not enabled in LSPosed";
         s.noModuleText = "Open LSPosed, enable SmoothOrigin for System Framework, then do a soft reboot.";
         s.noScope = "Scope is incomplete";
         s.noScopeText = "The module only needs System Framework.";
         s.noScopeButton = "Add scope";
+        s.noKiller = "Thermal Killer is required";
+        s.noKillerText = "Needed for the smoothest result. This root module stops vivo's thermal services, which lower the clocks of a "
+                + "warm phone. The phone may get hotter and use more battery. If it is installed, turn on its first switch.";
+        s.noKillerButton = "Get Thermal Killer";
         s.restart = "Soft reboot needed";
         s.restartText = "The module starts after the system has restarted once.";
         s.unsupported = "Not supported on this phone";
+        s.unsupportedText = "The module is made for OriginOS 6 only.";
+        s.update = "Version %s is available";
+        s.updateText = "Tap to open the download page";
+        s.why = "Why it is smoother";
+        s.whyText = "A %1$d Hz display gives every frame only %2$.1f ms. When a frame is late, you see a stutter. "
+                + "Tap an item to see why it helps.";
+        s.measured = "Measured on iQOO Z9 Turbo (V2352A), OriginOS 6.";
+        s.improvements = List.of(
+                new Improvement("Composing on the big cores",
+                        "Everything on the screen is put together into one frame after another. The system often gives "
+                                + "this work to the small, slower CPU cores, so heavy frames come late and the picture "
+                                + "stutters. The module keeps it on the big cores, where frames are ready in time.",
+                        "12.0 → 4.7 ms", "to compose a heavy frame"),
+                new Improvement("Display output on the big cores",
+                        "A finished frame still has to go through the display service before you see it, and every frame "
+                                + "waits for that. The module keeps the service on the big cores, so each frame waits "
+                                + "less.",
+                        "2.6 → 1.3 ms", "of waiting in every frame"),
+                new Improvement("Open and close effects go first",
+                        "The home screen draws the open and close animations. While an app closed, it had to queue behind "
+                                + "other work and the animation stuttered. The module lets it go first, from your touch "
+                                + "until the animation is over.",
+                        "85 ms", "in the queue for every closed app, without the module"),
+                new Improvement("No wait for a stopped service",
+                        "When vivo's boost service is switched off, OriginOS still keeps searching for it, right in the "
+                                + "middle of opening and closing apps. The module answers at once that it is not there, "
+                                + "so the system loses no time.",
+                        "over 2000", "searches in 46 seconds, without the module"),
+                new Improvement("No background statistics",
+                        "Android times every message inside the system for developers. Each time it writes a number down, "
+                                + "parts of the system wait for each other. The module switches this off, so they no "
+                                + "longer get in each other's way. Battery statistics stay.",
+                        "over 1200", "waits in 46 seconds, without the module"),
+                new Improvement("Lighter slow dimming",
+                        "After you switch apps, OriginOS adjusts the brightness in tiny steps for about 10 seconds and "
+                                + "wakes the display part for every frame. The module lets it sleep until the next step, "
+                                + "which leaves more room for drawing. The final brightness is the same.",
+                        "376 → 26", "wake-ups for 25 steps, in a test"),
+                new Improvement("Apps draw on the big cores",
+                        "When there is little to draw, the system leaves it to the small cores although the big ones are "
+                                + "idle. The module keeps the open app and the keyboard on the big cores, so light apps "
+                                + "finish their frames sooner. Heavy apps were there already and change little.",
+                        "15.6 → 11.3 ms", "to draw a frame in a light app"));
+        s.sources = "Sources";
+        s.author = "Author";
+        s.sourceCode = "Source code of this module";
+        s.thermalKiller = "Required root module: stops vivo's thermal services";
+        s.originGenie = "Genie style open and close animation. Runs alongside this module. Original by rDev.";
+        s.version = "Version %s";
+        s.settings = "Settings";
         s.theme = "Theme";
         s.language = "Language";
         s.system = "System";
@@ -130,29 +249,67 @@ final class AppStrings {
     }
 
     private static AppStrings zh() {
-        AppStrings s = new AppStrings();
-        s.subtitle = "应用开关更流畅，保留原生动画";
+        AppStrings s = new AppStrings("zh-CN");
+        s.subtitle = "更流畅，保留原生动画";
         s.checking = "正在检查…";
         s.on = "运行中";
         s.partly = "部分生效";
-        s.parts = new String[]{
-                "合成画面使用大核",
-                "画面送显使用大核",
-                "开关应用时优先桌面",
-                "不再等待已关闭的加速服务",
-                "关闭系统后台统计",
-                "缓慢调光更省力",
-        };
-        s.notNeeded = "无需处理";
+        s.running = "%d 项优化正在运行";
+        s.notNeeded = "此手机无需处理";
         s.notPossible = "此手机不支持";
         s.noModule = "未在 LSPosed 中启用";
         s.noModuleText = "打开 LSPosed，为“系统框架”启用 SmoothOrigin，然后软重启。";
         s.noScope = "作用域不完整";
         s.noScopeText = "模块只需要“系统框架”。";
         s.noScopeButton = "添加作用域";
+        s.noKiller = "需要安装 Thermal Killer";
+        s.noKillerText = "必须安装才能达到最佳流畅度。这个 root 模块会停止 vivo 的温控服务，手机发热时正是它们降低频率。"
+                + "手机可能更热、更耗电。如果已经安装，请打开它的第一个开关。";
+        s.noKillerButton = "下载 Thermal Killer";
         s.restart = "需要软重启";
         s.restartText = "系统重启一次后，模块才会开始工作。";
         s.unsupported = "暂不支持此手机";
+        s.unsupportedText = "模块仅适用于 OriginOS 6。";
+        s.update = "有新版本 %s";
+        s.updateText = "点按打开下载页面";
+        s.why = "为什么更流畅";
+        s.whyText = "%1$d Hz 屏幕留给每一帧的时间只有 %2$.1f 毫秒，晚了就会卡顿。点按每一项，看看它为什么能让手机更流畅。";
+        s.measured = "数据测自 iQOO Z9 Turbo（V2352A），OriginOS 6。";
+        s.improvements = List.of(
+                new Improvement("合成画面使用大核",
+                        "屏幕上的所有内容都要合成为一帧一帧的画面。系统常把这项工作交给较慢的小核，复杂的画面就会迟到，看起来卡顿。"
+                                + "模块让合成一直在大核上进行，画面就能按时完成。",
+                        "12.0 → 4.7 毫秒", "合成一帧复杂画面"),
+                new Improvement("画面送显使用大核",
+                        "合成好的画面还要经过显示服务才会出现在屏幕上，每一帧都得等它。模块让这个服务在大核上运行，每一帧等得更短。",
+                        "2.6 → 1.3 毫秒", "每一帧的等待时间"),
+                new Improvement("开关应用的动画优先",
+                        "打开和关闭应用的动画由桌面绘制。关闭应用时，它要排在其他任务后面，动画就会卡顿。"
+                                + "从您触摸屏幕到动画结束，模块都让它先运行。",
+                        "85 毫秒", "没有模块时，每次关闭应用的排队时间"),
+                new Improvement("不再等待已关闭的服务",
+                        "vivo 的加速服务被关闭后，OriginOS 仍然不停地寻找它，而且正好在开关应用的时候。"
+                                + "模块会立刻回答“没有”，系统就不再浪费时间。",
+                        "2000 多次", "没有模块时，46 秒内的查找次数"),
+                new Improvement("关闭系统后台统计",
+                        "Android 会为开发者记录系统内部每条消息的耗时。每次记录时，系统的各个部分都要互相等待。"
+                                + "模块关闭这项记录，它们就不再互相妨碍。电池统计不受影响。",
+                        "1200 多次", "没有模块时，46 秒内的等待次数"),
+                new Improvement("缓慢调光更省力",
+                        "切换应用后，OriginOS 会在约 10 秒内一点点调整亮度，每一帧都唤醒显示部分。"
+                                + "模块让它休眠到下一次调整，把时间留给绘制。最终亮度不变。",
+                        "376 → 26 次", "测试中 25 步调光的唤醒次数"),
+                new Improvement("应用绘制使用大核",
+                        "要画的内容不多时，系统会交给小核，即使大核正空着。模块让前台应用和键盘留在大核上，轻量应用的画面更早完成。"
+                                + "大型应用本来就在大核上，变化不大。",
+                        "15.6 → 11.3 毫秒", "轻量应用绘制一帧"));
+        s.sources = "来源";
+        s.author = "作者";
+        s.sourceCode = "本模块的源代码";
+        s.thermalKiller = "必需的 root 模块：停止 vivo 的温控服务";
+        s.originGenie = "神灯式应用开关动画，可与本模块同时使用。原作者 rDev。";
+        s.version = "版本 %s";
+        s.settings = "设置";
         s.theme = "主题";
         s.language = "语言";
         s.system = "跟随系统";
@@ -165,29 +322,77 @@ final class AppStrings {
     }
 
     private static AppStrings ru() {
-        AppStrings s = new AppStrings();
-        s.subtitle = "Плавное открытие и закрытие, анимация как в системе";
+        AppStrings s = new AppStrings("ru");
+        s.subtitle = "Плавнее, анимация та же";
         s.checking = "Проверка…";
         s.on = "Работает";
         s.partly = "Работает частично";
-        s.parts = new String[]{
-                "Кадры собираются на больших ядрах",
-                "Кадры выводятся на экран с больших ядер",
-                "Главный экран в приоритете при открытии и закрытии",
-                "Без ожидания отключённой службы ускорения",
-                "Фоновая статистика Android отключена",
-                "Медленная подстройка яркости стала легче",
-        };
-        s.notNeeded = "не требуется";
-        s.notPossible = "недоступно на этом телефоне";
+        s.running = "Активных улучшений: %d";
+        s.notNeeded = "Не требуется на этом телефоне";
+        s.notPossible = "Недоступно на этом телефоне";
         s.noModule = "Не включён в LSPosed";
         s.noModuleText = "Откройте LSPosed, включите SmoothOrigin для System Framework и сделайте мягкую перезагрузку.";
         s.noScope = "Неполная область действия";
         s.noScopeText = "Модулю нужен только System Framework.";
         s.noScopeButton = "Добавить";
+        s.noKiller = "Нужен Thermal Killer";
+        s.noKillerText = "Обязателен для наибольшей плавности. Этот root-модуль останавливает термосервисы vivo, которые снижают "
+                + "частоты при нагреве. Телефон может сильнее греться и быстрее разряжаться. "
+                + "Если модуль уже установлен, включите его первый переключатель.";
+        s.noKillerButton = "Скачать Thermal Killer";
         s.restart = "Нужна мягкая перезагрузка";
         s.restartText = "Модуль начнёт работать после одного перезапуска системы.";
         s.unsupported = "Этот телефон не поддерживается";
+        s.unsupportedText = "Модуль сделан только для OriginOS 6.";
+        s.update = "Доступна версия %s";
+        s.updateText = "Нажмите, чтобы открыть страницу загрузки";
+        s.why = "Почему стало плавнее";
+        s.whyText = "На экране %1$d Гц у каждого кадра есть только %2$.1f мс. Если кадр опоздал, виден рывок. "
+                + "Нажмите на пункт, чтобы узнать, почему с ним плавнее.";
+        s.measured = "Измерено на iQOO Z9 Turbo (V2352A), OriginOS 6.";
+        s.improvements = List.of(
+                new Improvement("Сборка на больших ядрах",
+                        "Всё, что видно на экране, собирается в кадры. Система часто отдаёт эту работу малым, более "
+                                + "медленным ядрам: сложные кадры опаздывают, и картинка дёргается. Модуль держит сборку "
+                                + "на больших ядрах, и кадры готовы вовремя.",
+                        "12,0 → 4,7 мс", "на сборку сложного кадра"),
+                new Improvement("Вывод на больших ядрах",
+                        "Готовый кадр ещё проходит через службу дисплея, и её ждёт каждый кадр. Модуль держит эту службу "
+                                + "на больших ядрах, поэтому кадр ждёт меньше.",
+                        "2,6 → 1,3 мс", "ожидания в каждом кадре"),
+                new Improvement("Анимации в приоритете",
+                        "Анимацию открытия и закрытия рисует главный экран. При закрытии приложения он стоял в очереди за "
+                                + "другими задачами, и анимация дёргалась. Модуль пропускает его вперёд: от касания до "
+                                + "конца анимации.",
+                        "85 мс", "в очереди при каждом закрытии, без модуля"),
+                new Improvement("Без ожидания лишней службы",
+                        "Если служба ускорения vivo отключена, OriginOS всё равно постоянно её ищет, прямо во время "
+                                + "открытия и закрытия приложений. Модуль сразу отвечает, что её нет, и система не теряет "
+                                + "время.",
+                        "более 2000", "поисков за 46 секунд, без модуля"),
+                new Improvement("Без фоновой статистики",
+                        "Android замеряет каждое внутреннее сообщение системы для разработчиков. При каждой записи части "
+                                + "системы ждут друг друга. Модуль отключает эту запись, и они больше не мешают друг "
+                                + "другу. Статистика батареи остаётся.",
+                        "более 1200", "ожиданий за 46 секунд, без модуля"),
+                new Improvement("Лёгкая подстройка яркости",
+                        "После смены приложения OriginOS около 10 секунд меняет яркость крошечными шагами и будит экранную "
+                                + "часть в каждом кадре. Модуль даёт ей спать до следующего шага, и на рисование остаётся "
+                                + "больше времени. Итоговая яркость та же.",
+                        "376 → 26", "пробуждений на 25 шагов, в тесте"),
+                new Improvement("Отрисовка на больших ядрах",
+                        "Когда рисовать нужно немного, система оставляет это малым ядрам, хотя большие свободны. Модуль "
+                                + "держит открытое приложение и клавиатуру на больших ядрах, и лёгкие приложения рисуют "
+                                + "кадры быстрее. Тяжёлые и так работали там, для них мало что меняется.",
+                        "15,6 → 11,3 мс", "на кадр в лёгком приложении"));
+        s.sources = "Источники";
+        s.author = "Автор";
+        s.sourceCode = "Исходный код этого модуля";
+        s.thermalKiller = "Обязательный root-модуль: останавливает термосервисы vivo";
+        s.originGenie = "Анимация открытия и закрытия в стиле «джинн». Работает вместе с этим модулем. "
+                + "Автор оригинала: rDev.";
+        s.version = "Версия %s";
+        s.settings = "Настройки";
         s.theme = "Тема";
         s.language = "Язык";
         s.system = "Система";
