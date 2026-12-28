@@ -6,7 +6,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /** Small files in /proc and /sys, and the processes behind them. */
@@ -25,12 +27,13 @@ final class Sys {
         }
     }
 
-    /** The kernel may refuse the text. Read the value back to know. */
-    static void write(String path, String text) {
+    /** False when the kernel refuses the text. */
+    static boolean write(String path, String text) {
         try (FileOutputStream out = new FileOutputStream(path)) {
             out.write(text.getBytes(StandardCharsets.UTF_8));
+            return true;
         } catch (IOException e) {
-            // Nothing changed.
+            return false;
         }
     }
 
@@ -46,6 +49,15 @@ final class Sys {
 
     static String threadName(int pid, int tid) {
         return read("/proc/" + pid + "/task/" + tid + "/comm").trim();
+    }
+
+    /** The threads of a process by name. Of several with the same name it is the last one. */
+    static Map<String, Integer> threadsByName(int pid) {
+        Map<String, Integer> threads = new HashMap<>();
+        for (int tid : threads(pid)) {
+            threads.put(threadName(pid, tid), tid);
+        }
+        return threads;
     }
 
     /** The process whose program matches, or 0. The one found last time is tried first. */

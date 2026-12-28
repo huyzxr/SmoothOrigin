@@ -15,6 +15,9 @@ import io.github.libxposed.api.XposedModule;
  * app in front and for the keyboard. The kernel drops the setting whenever a process changes its group, so nothing is
  * left behind when an app leaves the front. The status bar is not included: its single updates, seconds apart, were no
  * faster there, because the big cores have to wake up first.
+ *
+ * <p>The launcher keeps the setting behind another app as well: it has to answer the swipe that closes that app before
+ * the system brings it to the front, and on a small core this first answer took 17 ms instead of 7.
  */
 final class DrawingThreads implements Part {
     private static final String GROUPS = "com.vivo.services.qos.policy.list.cgroup.";
@@ -24,6 +27,7 @@ final class DrawingThreads implements Part {
 
     private final BigCores cores;
     private final Field pid;
+    private final Field name;
     private final Field record;
     private final Method drawingThread;
     private final Handler later = new Handler(Looper.myLooper());
@@ -34,6 +38,7 @@ final class DrawingThreads implements Part {
         cores = new BigCores(system);
         Class<?> process = Class.forName("com.vivo.services.rms.appmng.ProcessInfo", false, system);
         pid = process.getField("mPid");
+        name = process.getField("mProcName");
         record = process.getField("mParent");
         drawingThread = record.getType().getDeclaredMethod("getRenderThreadTid");
         drawingThread.setAccessible(true);
@@ -49,7 +54,7 @@ final class DrawingThreads implements Part {
         }
     }
 
-    /** Apps are handled when they come to the front, so there is nothing to do every minute. */
+    /** Apps are handled when they change their group, so there is nothing to do every minute. */
     @Override
     public State apply() {
         if (!cores.areEnough()) {
@@ -65,7 +70,7 @@ final class DrawingThreads implements Part {
 
     private void onGroupChanged(Object process, boolean inFront) throws ReflectiveOperationException {
         later.removeCallbacksAndMessages(process);
-        if (inFront) {
+        if (inFront || Config.LAUNCHER.equals(name.get(process))) {
             keepApp(process, TRIES);
         }
     }

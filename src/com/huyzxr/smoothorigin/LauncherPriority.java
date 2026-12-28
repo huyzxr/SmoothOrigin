@@ -1,8 +1,11 @@
 package com.huyzxr.smoothorigin;
 
 import android.os.Bundle;
+import android.os.Process;
 
 import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.stream.Stream;
 
 import io.github.libxposed.api.XposedModule;
 
@@ -10,6 +13,9 @@ import io.github.libxposed.api.XposedModule;
  * The launcher draws the open and close animations. OriginOS puts its drawing threads ahead of others itself once an
  * app opens, but leaves the way back to the boost service. With that service off, they queue for a core until the
  * animation is over. This part gives them the same priority with the same call, from the first touch to the last frame.
+ *
+ * <p>The drawing threads also have to wait for others, which queue just the same: for two helpers of their own, and for
+ * the threads of the system that move the windows and lock the window manager meanwhile. So these get it as well.
  */
 final class LauncherPriority implements Part {
     // What the launcher reports to the system, and the values that come with it.
@@ -24,13 +30,21 @@ final class LauncherPriority implements Part {
     private static final int ON_BIG_CORES = 6;
     private static final int LEVEL = 3;
     private static final int OPTION = 1;
+    /** Each kind has eight places. OriginOS hardly uses this one, so the others do not take a place from its own. */
+    private static final int ON_ALL_CORES = 5;
     private static final int OPENING_MS = 1000;
     /** Closing goes on for up to 1.35 seconds after the finger has left the screen. */
     private static final int CLOSING_MS = 1500;
 
+    private static final String DRAWING = "RenderThread";
+    private static final String[] HELPERS = {"hwuiTask0", "hwuiTask1"};
+    private static final String[] WINDOWS = {"android.ui", "android.anim", "android.display"};
+
     private final Method setRealTime;
     private int launcher;
-    private int drawingThread;
+    private int[] drawing = {};
+    private int[] helpers = {};
+    private int[] windows = {};
     private int requests;
 
     LauncherPriority(XposedModule module, ClassLoader system) throws ReflectiveOperationException {
@@ -49,13 +63,20 @@ final class LauncherPriority implements Part {
     }
 
     @Override
-    public State apply() throws ReflectiveOperationException {
+    public synchronized State apply() throws ReflectiveOperationException {
+        if (windows.length == 0) {
+            windows = onBigCores(Sys.threadsByName(Process.myPid()), WINDOWS);
+        }
+        // A launcher that has just started creates them a little later.
+        if (launcher > 0 && helpers.length == 0) {
+            helpers = onBigCores(Sys.threadsByName(launcher), HELPERS);
+        }
         return BoostCalls.withoutService();
     }
 
     @Override
     public String details() {
-        return " " + requests + " requests";
+        return " " + requests + " requests, " + helpers.length + " helpers, " + windows.length + " window threads";
     }
 
     /** How long the animation behind an event needs the priority, or 0 when the event does not start one. */
@@ -76,20 +97,25 @@ final class LauncherPriority implements Part {
     }
 
     private synchronized void prefer(int pid, int duration) throws ReflectiveOperationException {
-        if (pid != launcher) {
+        if (pid != launcher || drawing.length < 2) {
+            Map<String, Integer> threads = Sys.threadsByName(pid);
+            Integer thread = threads.get(DRAWING);
             launcher = pid;
-            drawingThread = 0;
+            drawing = thread == null ? new int[]{pid} : new int[]{pid, thread};
+            helpers = onBigCores(threads, HELPERS);
         }
-        if (drawingThread == 0) {
-            for (int tid : Sys.threads(pid)) {
-                if ("RenderThread".equals(Sys.threadName(pid, tid))) {
-                    drawingThread = tid;
-                }
-            }
-        }
-        int[] threads = drawingThread == 0 ? new int[]{pid} : new int[]{pid, drawingThread};
-        if (Boolean.TRUE.equals(setRealTime.invoke(null, true, ON_BIG_CORES, LEVEL, OPTION, duration, pid, threads))) {
-            requests++;
-        }
+        requests += setRealTime(ON_BIG_CORES, duration, pid, drawing) ? 1 : 0;
+        setRealTime(ON_ALL_CORES, duration, pid, helpers);
+        setRealTime(ON_ALL_CORES, duration, Process.myPid(), windows);
+    }
+
+    private boolean setRealTime(int kind, int duration, int pid, int[] threads) throws ReflectiveOperationException {
+        return threads.length > 0
+                && Boolean.TRUE.equals(setRealTime.invoke(null, true, kind, LEVEL, OPTION, duration, pid, threads));
+    }
+
+    /** Leaves out threads the kernel would move to the small cores for their new priority. */
+    private static int[] onBigCores(Map<String, Integer> threads, String[] names) {
+        return Stream.of(names).filter(threads::containsKey).mapToInt(threads::get).filter(RealTimeCores::set).toArray();
     }
 }

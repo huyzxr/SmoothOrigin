@@ -29,7 +29,14 @@ The numbers below come from one 46.5-second recording on an iQOO Z9 Turbo (V2352
 - **Closing an app gets no priority.** When an app opens, OriginOS lets the home screen's drawing thread run ahead of the others. When an app closes, it relies on the boost service. With that service off, the drawing thread has to queue: 85 of 535 ms on average, 255 of 884 ms at worst.
 - **Waiting for a service that is off.** Every boost request still searches for that service, more than 2000 times in the recording. This takes about half of the time the system spends on the app launch step.
 - **Android's background statistics.** The system times every internal message, and its threads have to wait for one shared lock, more than 1200 times.
-- **Invisible dimming.** After each switch between the home screen and an app, OriginOS adjusts the brightness in small steps for about 10 seconds. It wakes the display side of the system for every frame, although most frames change nothing.
+
+Five more causes showed up in later recordings of 60 to 90 seconds, with the first parts already running:
+
+- **Invisible dimming.** To save power, OriginOS dims the screen a little inside apps and raises it again on the home screen. Each time, that is 1200 tiny steps in 10 seconds, one for every frame, and takes almost one CPU core.
+- **Answers from the small cores.** While an app opens or closes, the home screen keeps asking the system for something and stands still until the answer is there: 55 ms in all for every closed app. About half of the answers come from the small cores, where they take almost twice as long.
+- **Touches take a detour.** As soon as an accessibility app may touch the screen for you, every touch goes over the main thread of the system. In some recordings, 1 in 30 touches came more than 4 ms late, 29.5 ms at worst.
+- **Working out the windows again and again.** When an accessibility app may read the screen, the system works out the place of every window about 100 times a second while something moves, and locks the window manager each time. That app hears little before the windows stand still.
+- **Debug lines.** vivo's additions to Android write almost 1500 log lines a second while the home screen moves, even on the thread that draws.
 
 ## How it works
 
@@ -39,13 +46,17 @@ The module only runs inside `system_server` and leaves the home screen (`com.bbk
 | :-- | :-- |
 | Composing on the big cores | vivo's own function `JniUtils.setThreadAffinity`. OriginOS uses it too, but only for split screen |
 | Display output on the big cores | The switch `/sys/rsc/rsc_boost`, already present in vivo's kernel |
-| Open and close effects go first | `RTUtils.setThreadRT` with exactly the values OriginOS uses when an app opens, from the first touch to the end of the animation |
-| No wait for a stopped service | Requests return at once, as they do in apps that are not allowed to use the service |
+| Open and close effects go first | `RTUtils.setThreadRT` with exactly the values OriginOS uses when an app opens, from the first touch to the end of the animation. The window management threads it waits for get priority as well |
+| Answers on the big cores | The same switch `/sys/rsc/rsc_boost`, for the threads of the system that answer. It only matters while the one who asks has priority, like the home screen during an animation |
+| No wait for a stopped service | Requests return at once, as they do in apps that are not allowed to use the service. It is no longer told that an app pauses or resumes either |
 | No background statistics | Removes `LooperStats`. Battery statistics per app are not affected |
-| Lighter slow dimming | Sleeps until the next step. The final brightness and the number of steps stay the same |
-| Apps draw on the big cores | The same function `JniUtils.setThreadAffinity`, for the open app and the keyboard. Heavy apps were on the big cores already and change little |
+| Lighter slow dimming | Joins the steps of 0.1 seconds into one. The time and the final brightness stay the same. The brightness slider and the light sensor work as before |
+| Apps draw on the big cores | The same function `JniUtils.setThreadAffinity`, for the open app and the keyboard. Heavy apps were on the big cores already and change little. The home screen stays there even behind an app |
+| Touches go straight to the app | Removes the touch filter that `AccessibilityManagerService` sets up when an accessibility app may touch the screen. It comes back when that app performs a touch, and stays for another 10 seconds. TalkBack and magnification work as before |
+| Less work about windows | Gives `AccessibilityWindowsPopulator` breaks of 0.1 seconds while windows move. Whoever asks still gets the newest places at once. No breaks while the screen is magnified |
+| No debug lines from vivo | Turns on `persist.log.vlog.filter`, a filter that the log library of OriginOS already has, and sets `log.tag.HWUI` to `I`. Errors from apps and from Android are still logged |
 
-The third and fourth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Resting, vivo's service takes care of it".
+The third and fifth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Resting, vivo's service takes care of it".
 
 ## Results
 
@@ -59,6 +70,8 @@ Measured on a V2352A with Android's own counters during normal use:
 
 The first two rows were measured with version 3.2.0, the last one with version 3.3.0 in 60-second recordings. The phone was not used in exactly the same way before and after, so take these numbers as a rough guide.
 
+From version 3.5.1 to 3.6.1, the time from the swipe that closes an app to the first frame went down from 41 to 33 ms (median of 5 and 15 closed apps). Later versions have not been measured enough yet.
+
 ## Installation
 
 1. Install [Thermal Killer](https://github.com/huyzxr/vivo-iqoo-thermal-killer/releases/latest) in your root manager and leave its first switch on.
@@ -69,12 +82,13 @@ The first two rows were measured with version 3.2.0, the last one with version 3
 
 When there is a new release on GitHub, the app shows a card for it. Tap the card to open the download page.
 
-The app has no switch. To turn it off, disable the module in LSPosed and do a soft reboot. One exception: the part that sends frames to the display only goes back to normal after a full reboot.
+The app has no switch. To turn it off, disable the module in LSPosed and do a soft reboot. One exception: the part that sends frames to the display only goes back to normal after a full reboot. vivo's log filter stays on, which does no harm. To get the lines back, run `setprop persist.log.vlog.filter 0` as root.
 
 ## Limits
 
 - OriginOS 6 only. If a phone lacks one of vivo's functions, that part says "Not possible on this phone" and the others still run.
 - Chips without small CPU cores, such as the Snapdragon 8 Elite: the parts for composing and for drawing apps stay off, so that the work is not squeezed onto 2 cores. Not tried on such chips yet.
+- Accessibility apps hear about a new window up to about 0.1 seconds later. The first touch of an app that taps for you may also come a little later after a rest.
 - Once, while apps were switched very quickly, the system's message queue filled up for a moment and Google Play Services crashed. It is not clear yet whether the module has anything to do with it.
 - The effect on battery and temperature has not been measured.
 

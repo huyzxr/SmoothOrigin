@@ -25,7 +25,7 @@ final class Engine {
     private static final long STOP_MS = 2000;
 
     private interface Maker {
-        Part make() throws ReflectiveOperationException;
+        Part make() throws Exception;
     }
 
     /** One improvement, how it went last time, and its name in the log. */
@@ -117,10 +117,14 @@ final class Engine {
         add("frame threads", () -> new FrameThreads(module, system));
         add("display service", DisplayService::new);
         add("launcher priority", () -> new LauncherPriority(module, system));
-        add("boost calls", BoostCalls::new);
+        add("system answers", SystemAnswers::new);
+        add("boost calls", () -> new BoostCalls(module, system));
         add("message statistics", MessageStatistics::new);
         add("slow dimming", () -> new SlowDimming(module, system));
         add("drawing threads", () -> new DrawingThreads(module, system));
+        add("direct touch", () -> new DirectTouch(module, system));
+        add("window reports", () -> new WindowReports(module, system));
+        add("debug lines", DebugLines::new);
         refresh();
     }
 

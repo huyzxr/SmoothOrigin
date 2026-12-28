@@ -128,9 +128,14 @@ final class AppStrings {
                         "2,6 → 1,3 ms", "phải chờ ở mỗi khung"),
                 new Improvement("Ưu tiên hiệu ứng mở, đóng app",
                         "Hiệu ứng mở và đóng app do màn hình chính vẽ. Lúc đóng app, nó phải xếp hàng sau việc khác của "
-                                + "máy nên hiệu ứng khựng. Mô-đun cho nó chạy trước, từ lúc bạn chạm tới khi hiệu ứng "
-                                + "xong.",
+                                + "máy nên hiệu ứng khựng. Mô-đun cho nó chạy trước, cùng với phần quản lý cửa sổ mà nó "
+                                + "phải chờ, từ lúc bạn chạm tới khi hiệu ứng xong.",
                         "85 ms", "phải xếp hàng mỗi lần đóng app, khi chưa có mô-đun"),
+                new Improvement("Hệ thống trả lời trên nhân lớn",
+                        "Khi mở và đóng app, màn hình chính phải hỏi hệ thống liên tục và đứng yên chờ từng câu trả lời. "
+                                + "Hệ thống hay làm việc này trên nhân nhỏ, lâu gần gấp đôi, nên hiệu ứng khựng ngay lúc "
+                                + "bắt đầu. Mô-đun giữ việc trả lời trên nhân lớn. Việc nền không bị ảnh hưởng.",
+                        "55 ms", "chờ trả lời mỗi lần đóng app, khi chưa có phần này"),
                 new Improvement("Không chờ dịch vụ đã tắt",
                         "Khi dịch vụ tăng tốc của vivo bị tắt, OriginOS vẫn đi tìm nó liên tục, ngay giữa lúc mở và đóng "
                                 + "app. Mô-đun báo ngay là không có, nên hệ thống không mất thời gian chờ.",
@@ -141,15 +146,34 @@ final class AppStrings {
                                 + "Thống kê pin vẫn như cũ.",
                         "hơn 1200 lần", "phải chờ nhau trong 46 giây, khi chưa có mô-đun"),
                 new Improvement("Chỉnh sáng ngầm nhẹ hơn",
-                        "Sau mỗi lần chuyển app, OriginOS chỉnh sáng từng nấc rất nhỏ trong khoảng 10 giây và đánh thức "
-                                + "phần hiển thị ở mọi khung hình. Mô-đun cho nó ngủ tới nấc tiếp theo, nên máy rảnh hơn "
-                                + "để vẽ. Độ sáng cuối không đổi.",
-                        "376 → 26 lần", "đánh thức cho 25 nấc sáng, khi chạy thử"),
+                        "Để đỡ tốn pin, OriginOS hạ sáng một chút khi bạn vào app và nâng lại ở màn hình chính. Mỗi lần "
+                                + "như vậy nó chỉnh từng nấc rất nhỏ ở mọi khung hình trong 10 giây, tốn gần một nhân "
+                                + "CPU. Mô-đun gộp lại còn 10 nấc mỗi giây, mắt vẫn không thấy, nên máy rảnh hơn để vẽ. "
+                                + "Thời gian và độ sáng cuối không đổi.",
+                        "1200 → 101 nấc", "cho mỗi lần đổi sáng, khi chạy thử"),
                 new Improvement("Vẽ app trên nhân CPU lớn",
                         "Khi chỉ có ít thứ để vẽ, hệ thống để việc vẽ cho nhân nhỏ dù nhân lớn đang rảnh. Mô-đun giữ app "
                                 + "đang mở và bàn phím trên nhân lớn, nên app nhẹ vẽ xong sớm hơn. App nặng vốn đã ở đó "
-                                + "nên ít thay đổi.",
-                        "15,6 → 11,3 ms", "để vẽ một khung ở app nhẹ"));
+                                + "nên ít thay đổi. Màn hình chính cũng ở nhân lớn, nên đáp lại sớm hơn khi bạn vuốt đóng "
+                                + "app.",
+                        "15,6 → 11,3 ms", "để vẽ một khung ở app nhẹ"),
+                new Improvement("Chạm đi thẳng tới app",
+                        "Khi một app trợ năng được phép tự chạm thay bạn, Android bắt mọi lần chạm đi vòng qua luồng "
+                                + "chính của hệ thống. Luồng đó bận thì cú vuốt tới trễ và hình khựng theo. Mô-đun bỏ "
+                                + "đường vòng này, và chỉ trả lại trong lúc app đó đang tự chạm.",
+                        "1/30", "số lần chạm tới trễ hơn 4 ms, khi chưa có phần này"),
+                new Improvement("Bớt tính vị trí cửa sổ",
+                        "Khi một app trợ năng được phép đọc màn hình, Android tính lại vị trí mọi cửa sổ ở từng khung "
+                                + "hình và khóa phần quản lý cửa sổ mỗi lần, dù app đó hầu như chỉ được báo khi cửa sổ "
+                                + "đã đứng yên. Lúc có chuyển động, mô-đun để cách 0,1 giây giữa các lần tính, nên hệ "
+                                + "thống rảnh hơn đúng lúc mở và đóng app. Cửa sổ mới và vị trí cuối vẫn được báo đủ.",
+                        "khoảng 100 lần", "tính lại mỗi giây lúc có chuyển động, khi chưa có phần này"),
+                new Improvement("Bỏ dòng gỡ lỗi của vivo",
+                        "Phần vivo thêm vào Android ghi lại gần như mọi bước nó làm, kể cả ở luồng đang vẽ và trong lúc "
+                                + "phần quản lý cửa sổ bắt việc khác phải chờ. Chỉ người lập trình của vivo cần những "
+                                + "dòng này. Mô-đun bật bộ lọc có sẵn của OriginOS để bỏ chúng trước khi ghi. Lỗi của "
+                                + "app và của Android vẫn được ghi.",
+                        "gần 1500 dòng", "mỗi giây khi màn hình chính chuyển động, khi chưa có phần này"));
         s.sources = "Nguồn";
         s.author = "Tác giả";
         s.sourceCode = "Mã nguồn của mô-đun này";
@@ -210,9 +234,15 @@ final class AppStrings {
                         "2.6 → 1.3 ms", "of waiting in every frame"),
                 new Improvement("Open and close effects go first",
                         "The home screen draws the open and close animations. While an app closed, it had to queue behind "
-                                + "other work and the animation stuttered. The module lets it go first, from your touch "
-                                + "until the animation is over.",
+                                + "other work and the animation stuttered. The module lets it go first, together with "
+                                + "the window management it waits for, from your touch until the animation is over.",
                         "85 ms", "in the queue for every closed app, without the module"),
+                new Improvement("Answers on the big cores",
+                        "While an app opens or closes, the home screen keeps asking the system for something and stands "
+                                + "still until the answer is there. The system often works on these answers on the small "
+                                + "cores, where they take almost twice as long, so the animation stutters right at the "
+                                + "start. The module keeps the answers on the big cores. Background work is not affected.",
+                        "55 ms", "of waiting for answers for every closed app, without this part"),
                 new Improvement("No wait for a stopped service",
                         "When vivo's boost service is switched off, OriginOS still keeps searching for it, right in the "
                                 + "middle of opening and closing apps. The module answers at once that it is not there, "
@@ -224,15 +254,36 @@ final class AppStrings {
                                 + "longer get in each other's way. Battery statistics stay.",
                         "over 1200", "waits in 46 seconds, without the module"),
                 new Improvement("Lighter slow dimming",
-                        "After you switch apps, OriginOS adjusts the brightness in tiny steps for about 10 seconds and "
-                                + "wakes the display part for every frame. The module lets it sleep until the next step, "
-                                + "which leaves more room for drawing. The final brightness is the same.",
-                        "376 → 26", "wake-ups for 25 steps, in a test"),
+                        "To save power, OriginOS dims the screen a little inside apps and raises it again on the home "
+                                + "screen. Each time it takes a tiny step at every frame for 10 seconds, which costs "
+                                + "almost one CPU core. The module makes it 10 steps a second, still too small to see, "
+                                + "which leaves more room for drawing. The time and the final brightness are the same.",
+                        "1200 → 101", "steps for each change, in a test"),
                 new Improvement("Apps draw on the big cores",
                         "When there is little to draw, the system leaves it to the small cores although the big ones are "
                                 + "idle. The module keeps the open app and the keyboard on the big cores, so light apps "
-                                + "finish their frames sooner. Heavy apps were there already and change little.",
-                        "15.6 → 11.3 ms", "to draw a frame in a light app"));
+                                + "finish their frames sooner. Heavy apps were there already and change little. The home "
+                                + "screen stays there too, so it answers sooner when you swipe an app closed.",
+                        "15.6 → 11.3 ms", "to draw a frame in a light app"),
+                new Improvement("Touches go straight to the app",
+                        "As soon as an accessibility app may touch the screen for you, Android sends every touch over "
+                                + "the main thread of the system first. When that thread is busy, your swipe arrives late "
+                                + "and the picture stutters with it. The module takes this detour away, and only brings "
+                                + "it back while that app performs a touch.",
+                        "1 in 30", "touches came more than 4 ms late, without this part"),
+                new Improvement("Less work about windows",
+                        "When an accessibility app may read the screen, Android works out the place of every window again "
+                                + "for each frame and locks the window manager each time, although that app hears "
+                                + "little before the windows stand still. While something moves, the module leaves a "
+                                + "tenth of a second in between, so the system has more room just when apps open and "
+                                + "close. New windows and final places are still reported.",
+                        "about 100", "rounds a second while something moves, without this part"),
+                new Improvement("No debug lines from vivo",
+                        "vivo's additions to Android write down nearly every step they take, even on the thread that "
+                                + "draws and while the window manager keeps others waiting. Only vivo's developers need "
+                                + "these lines. The module turns on a filter that OriginOS already has, so they are "
+                                + "dropped before they are written. Errors from apps and from Android are still logged.",
+                        "almost 1500", "lines a second while the home screen moves, without this part"));
         s.sources = "Sources";
         s.author = "Author";
         s.sourceCode = "Source code of this module";
@@ -289,8 +340,12 @@ final class AppStrings {
                         "2.6 → 1.3 毫秒", "每一帧的等待时间"),
                 new Improvement("开关应用的动画优先",
                         "打开和关闭应用的动画由桌面绘制。关闭应用时，它要排在其他任务后面，动画就会卡顿。"
-                                + "从您触摸屏幕到动画结束，模块都让它先运行。",
+                                + "从您触摸屏幕到动画结束，模块都让它先运行，也让它所等待的窗口管理先运行。",
                         "85 毫秒", "没有模块时，每次关闭应用的排队时间"),
+                new Improvement("系统应答使用大核",
+                        "打开和关闭应用时，桌面要不断向系统发出请求，并停下来等待每一次应答。系统常在小核上处理这些应答，"
+                                + "耗时将近两倍，动画刚开始就会卡顿。模块让这些应答在大核上完成，后台任务不受影响。",
+                        "55 毫秒", "没有这一项时，每次关闭应用等待应答的时间"),
                 new Improvement("不再等待已关闭的服务",
                         "vivo 的加速服务被关闭后，OriginOS 仍然不停地寻找它，而且正好在开关应用的时候。"
                                 + "模块会立刻回答“没有”，系统就不再浪费时间。",
@@ -300,13 +355,28 @@ final class AppStrings {
                                 + "模块关闭这项记录，它们就不再互相妨碍。电池统计不受影响。",
                         "1200 多次", "没有模块时，46 秒内的等待次数"),
                 new Improvement("缓慢调光更省力",
-                        "切换应用后，OriginOS 会在约 10 秒内一点点调整亮度，每一帧都唤醒显示部分。"
-                                + "模块让它休眠到下一次调整，把时间留给绘制。最终亮度不变。",
-                        "376 → 26 次", "测试中 25 步调光的唤醒次数"),
+                        "为了省电，OriginOS 在应用里会略微调低亮度，回到桌面再调高。每次都在 10 秒内逐帧微调，"
+                                + "几乎占用一个 CPU 核心。模块合并成每秒 10 级，肉眼仍然看不出，把时间留给绘制。"
+                                + "所需时间和最终亮度不变。",
+                        "1200 → 101 级", "每次调光的级数，测试中"),
                 new Improvement("应用绘制使用大核",
                         "要画的内容不多时，系统会交给小核，即使大核正空着。模块让前台应用和键盘留在大核上，轻量应用的画面更早完成。"
-                                + "大型应用本来就在大核上，变化不大。",
-                        "15.6 → 11.3 毫秒", "轻量应用绘制一帧"));
+                                + "大型应用本来就在大核上，变化不大。桌面也留在大核上，上滑关闭应用时响应更快。",
+                        "15.6 → 11.3 毫秒", "轻量应用绘制一帧"),
+                new Improvement("触摸直达应用",
+                        "只要有无障碍应用获准代您点按屏幕，Android 就会让每一次触摸先绕经系统主线程。主线程繁忙时，"
+                                + "滑动会晚到，画面也随之卡顿。模块去掉这段绕行，仅在该应用正在代您点按时才恢复。",
+                        "1/30", "没有这一项时，晚到超过 4 毫秒的触摸"),
+                new Improvement("减少窗口位置计算",
+                        "只要有无障碍应用获准读取屏幕，Android 就会在每一帧重新计算所有窗口的位置，每次都锁住窗口管理，"
+                                + "而该应用通常要等窗口静止后才会收到通知。窗口移动时，模块让两次计算之间间隔 0.1 秒，"
+                                + "系统在开关应用时就更空闲。新窗口和最终位置仍会照常通知。",
+                        "约 100 次", "没有这一项时，窗口移动期间每秒的计算次数"),
+                new Improvement("不再写入 vivo 调试日志",
+                        "vivo 加入 Android 的部分几乎把每一步都写进日志，连负责绘制的线程也在写，窗口管理让其他任务等待时也在写。"
+                                + "只有 vivo 的开发者需要这些内容。模块开启 OriginOS 自带的过滤开关，在写入之前就丢弃它们。"
+                                + "应用和 Android 的错误仍会记录。",
+                        "近 1500 行", "没有这一项时，桌面动画期间每秒的日志行数"));
         s.sources = "来源";
         s.author = "作者";
         s.sourceCode = "本模块的源代码";
@@ -367,9 +437,15 @@ final class AppStrings {
                         "2,6 → 1,3 мс", "ожидания в каждом кадре"),
                 new Improvement("Анимации в приоритете",
                         "Анимацию открытия и закрытия рисует главный экран. При закрытии приложения он стоял в очереди за "
-                                + "другими задачами, и анимация дёргалась. Модуль пропускает его вперёд: от касания до "
-                                + "конца анимации.",
+                                + "другими задачами, и анимация дёргалась. Модуль пропускает его вперёд вместе с "
+                                + "управлением окнами, которого он ждёт: от касания до конца анимации.",
                         "85 мс", "в очереди при каждом закрытии, без модуля"),
+                new Improvement("Ответы на больших ядрах",
+                        "При открытии и закрытии приложений главный экран постоянно обращается к системе и стоит, пока не "
+                                + "получит ответ. Система часто готовит ответы на малых ядрах, почти вдвое дольше, и "
+                                + "анимация дёргается в самом начале. Модуль держит эти ответы на больших ядрах. Фоновые "
+                                + "задачи не затронуты.",
+                        "55 мс", "ожидания ответов при каждом закрытии, без этой части"),
                 new Improvement("Без ожидания лишней службы",
                         "Если служба ускорения vivo отключена, OriginOS всё равно постоянно её ищет, прямо во время "
                                 + "открытия и закрытия приложений. Модуль сразу отвечает, что её нет, и система не теряет "
@@ -381,15 +457,38 @@ final class AppStrings {
                                 + "другу. Статистика батареи остаётся.",
                         "более 1200", "ожиданий за 46 секунд, без модуля"),
                 new Improvement("Лёгкая подстройка яркости",
-                        "После смены приложения OriginOS около 10 секунд меняет яркость крошечными шагами и будит экранную "
-                                + "часть в каждом кадре. Модуль даёт ей спать до следующего шага, и на рисование остаётся "
-                                + "больше времени. Итоговая яркость та же.",
-                        "376 → 26", "пробуждений на 25 шагов, в тесте"),
+                        "Ради экономии заряда OriginOS слегка снижает яркость в приложениях и возвращает её на рабочем "
+                                + "столе. Каждый раз она 10 секунд меняет яркость крошечным шагом в каждом кадре и "
+                                + "занимает почти целое ядро процессора. Модуль оставляет 10 шагов в секунду, глаз их "
+                                + "по-прежнему не замечает, и на рисование остаётся больше времени. Длительность и "
+                                + "итоговая яркость те же.",
+                        "1200 → 101", "шагов на одно изменение, в тесте"),
                 new Improvement("Отрисовка на больших ядрах",
                         "Когда рисовать нужно немного, система оставляет это малым ядрам, хотя большие свободны. Модуль "
                                 + "держит открытое приложение и клавиатуру на больших ядрах, и лёгкие приложения рисуют "
-                                + "кадры быстрее. Тяжёлые и так работали там, для них мало что меняется.",
-                        "15,6 → 11,3 мс", "на кадр в лёгком приложении"));
+                                + "кадры быстрее. Тяжёлые и так работали там, для них мало что меняется. Рабочий стол тоже "
+                                + "остаётся на больших ядрах и быстрее отвечает на жест закрытия приложения.",
+                        "15,6 → 11,3 мс", "на кадр в лёгком приложении"),
+                new Improvement("Касания идут напрямую",
+                        "Как только приложению специальных возможностей разрешено касаться экрана за вас, Android проводит "
+                                + "каждое касание через главный поток системы. Когда тот занят, жест приходит поздно, и "
+                                + "картинка дёргается вместе с ним. Модуль убирает этот крюк и возвращает его только на "
+                                + "время, пока то приложение само касается экрана.",
+                        "1 из 30", "касаний опаздывало больше чем на 4 мс, без этой части"),
+                new Improvement("Меньше расчётов окон",
+                        "Если приложению специальных возможностей разрешено читать экран, Android в каждом кадре заново "
+                                + "вычисляет положение всех окон и каждый раз блокирует управление окнами, хотя само "
+                                + "приложение обычно узнаёт о них, лишь когда окна остановятся. Во время движения модуль "
+                                + "оставляет между расчётами десятую долю секунды, и у системы больше времени как раз "
+                                + "при открытии и закрытии приложений. О новых окнах и конечном положении она сообщает, "
+                                + "как и раньше.",
+                        "около 100", "расчётов в секунду при движении, без этой части"),
+                new Improvement("Без отладочных строк vivo",
+                        "Дополнения vivo к Android записывают почти каждый свой шаг, даже в потоке отрисовки и тогда, когда "
+                                + "управление окнами заставляет других ждать. Эти строки нужны только разработчикам vivo. "
+                                + "Модуль включает фильтр, который уже есть в OriginOS, и они отбрасываются до записи. "
+                                + "Ошибки приложений и Android записываются, как и раньше.",
+                        "почти 1500", "строк в секунду, пока главный экран движется, без этой части"));
         s.sources = "Источники";
         s.author = "Автор";
         s.sourceCode = "Исходный код этого модуля";
