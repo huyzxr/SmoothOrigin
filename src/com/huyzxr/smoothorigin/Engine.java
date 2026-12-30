@@ -126,6 +126,7 @@ final class Engine {
         add("window reports", () -> new WindowReports(module, system));
         add("debug lines", DebugLines::new);
         add("volume keys", () -> new VolumeKeys(module, system));
+        add("audio permissions", () -> new AudioPermissions(module, system));
         refresh();
     }
 

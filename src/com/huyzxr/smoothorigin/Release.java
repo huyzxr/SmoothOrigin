@@ -46,10 +46,10 @@ record Release(String version) {
         return number(version) > number(installed);
     }
 
-    /** Part by part, so that 3.10.0 comes after 3.9.0. */
+    /** Part by part, so that 3.10.0 comes after 3.9.0. A trial may have a name behind the numbers, as in 3.6.5-trial. */
     private static int number(String version) {
         int number = 0;
-        for (String part : version.split("\\.")) {
+        for (String part : version.replaceFirst("-.*", "").split("\\.")) {
             number = number * 1000 + Integer.parseInt(part);
         }
         return number;

@@ -12,9 +12,11 @@ import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedModule;
 
 /**
- * To save power, OriginOS dims the screen a little inside apps and raises it again on the home screen. It spreads each
- * change over ten seconds, one tiny step for every frame, and every step goes through a dozen threads down to the
- * display. This part joins the steps of a tenth of a second: the same change in the same time, still too small to see.
+ * To save power, OriginOS dims the screen a little inside apps and raises it again on the home screen. When it gets
+ * darker around the phone, for example after bright sun, the screen follows just as slowly. OriginOS spreads each
+ * change over ten seconds or more, one tiny step for every frame, and every step goes through a dozen threads down to
+ * the display. This part joins the steps of a tenth of a second: the same change in the same time, still too small to
+ * see.
  *
  * <p>Everything here runs on the one thread that moves the brightness.
  */
@@ -37,11 +39,18 @@ final class SlowDimming implements Part {
     private final Field fast;
     private final Field rate;
     private final Field config;
-    private final Field slowRate;
+    private final Field savingRate;
+    private final Field sinkingRate;
     private final Field light;
     private final Field step;
     private final Field value;
+    private final Field target;
+    private final Field curve;
+    private final Field curveStart;
+    private final Method curveStep;
     private final Field setting;
+    private final Field settingValue;
+    private final Field settingTarget;
     private final Method settingDone;
     private final Method adjustmentDone;
     private final Field owner;
@@ -71,11 +80,18 @@ final class SlowDimming implements Part {
         fast = field(animator, "mUseLcmSpeed");
         rate = field(animator.getSuperclass(), "mRate");
         config = field(animator.getSuperclass(), "mRampConfig");
-        slowRate = field(config.getType(), "pemRate");
+        savingRate = field(config.getType(), "pemRate");
+        sinkingRate = field(config.getType(), "slowRate");
         light = field(animator, "mLcmBrightness");
         step = field(light.getType(), "mLcmStep");
         value = field(light.getType(), "mLcmCurrentValue");
+        target = field(light.getType(), "mLcmTargetValue");
+        curve = field(light.getType(), "mAutoDownStep");
+        curveStart = field(curve.getType(), "mRampBeginTime");
+        curveStep = curve.getType().getMethod("getAutoDownStep", float.class, int.class);
         setting = field(animator, "mApparentBrightness");
+        settingValue = field(setting.getType(), "mAnimatedValue");
+        settingTarget = field(setting.getType(), "mTargetValue");
         settingDone = setting.getType().getMethod("isBrightnessFloatEnd");
         adjustmentDone = setting.getType().getMethod("isAdjEnd");
         Class<?> frame = Class.forName(ANIMATOR + "$2", false, system);
@@ -136,9 +152,17 @@ final class SlowDimming implements Part {
         try {
             long interval = (long) frameInterval.invoke(Choreographer.getInstance());
             boolean invisible = isInvisible(animator);
+            boolean sinking = isSinking(animator, brightness);
+            if (invisible || sinking) {
+                pause = Math.round(PAUSE_NANOS / interval);
+            }
             if (invisible) {
-                pause = Math.min(Math.round(PAUSE_NANOS / interval),
-                        (long) (LARGEST_STEP * value.getFloat(brightness) / one));
+                pause = Math.min(pause, (long) (LARGEST_STEP * value.getFloat(brightness) / one));
+            } else if (sinking) {
+                float next = value.getFloat(brightness) - sinkingStep(brightness, value.getFloat(brightness), 0);
+                while (pause > 1 && sinkingStep(brightness, next, pause * interval) > LARGEST_STEP * next) {
+                    pause--;
+                }
             }
             long before = lastStep.getLong(animator);
             Long planned = now == before ? null : waiting.remove(animator);
@@ -147,8 +171,8 @@ final class SlowDimming implements Part {
             }
             // OriginOS reads the refresh rate from this gap, and the pause was ours.
             lastStep.setLong(animator, now - interval);
-            long frames = Math.round((double) (now - before) / interval);
-            return invisible ? Math.max(1, Math.min(frames, 2 * planned)) : 1;
+            long frames = Math.max(1, Math.round((double) (now - before) / interval));
+            return invisible ? Math.min(frames, 2 * planned) : sinking ? frames : 1;
         } catch (ReflectiveOperationException | RuntimeException e) {
             failed = true;
             return 1;
@@ -200,10 +224,40 @@ final class SlowDimming implements Part {
 
     /** True only for the slow change to save power, not for the slider, the light sensor or HDR pictures. */
     private boolean isInvisible(Object animator) throws ReflectiveOperationException {
+        return isSlow(animator, savingRate) && isSettingDone(animator);
+    }
+
+    /**
+     * True while the screen slowly gets darker with the light around the phone. OriginOS looks at the clock for this,
+     * so that a step after a pause is larger by itself. Upwards it counts the frames, and takes only a second or two.
+     */
+    private boolean isSinking(Object animator, Object brightness) throws ReflectiveOperationException {
         Object shown = setting.get(animator);
-        return (int) rate.getFloat(animator) == slowRate.getInt(config.get(animator))
-                && !smooth.getBoolean(animator) && !fast.getBoolean(animator)
-                && (boolean) settingDone.invoke(shown) && (boolean) adjustmentDone.invoke(shown);
+        return isSlow(animator, sinkingRate) && target.getFloat(brightness) < value.getFloat(brightness)
+                && (isSettingDone(animator) || settingTarget.getFloat(shown) < settingValue.getFloat(shown));
+    }
+
+    /** The step OriginOS itself would make from this value if it were so much later. */
+    private float sinkingStep(Object brightness, float from, long nanos) throws ReflectiveOperationException {
+        Object falling = curve.get(brightness);
+        long start = curveStart.getLong(falling);
+        curveStart.setLong(falling, start - nanos / 1_000_000);
+        try {
+            return (float) curveStep.invoke(falling, from, 0);
+        } finally {
+            curveStart.setLong(falling, start);
+        }
+    }
+
+    private boolean isSlow(Object animator, Field kind) throws ReflectiveOperationException {
+        return (int) rate.getFloat(animator) == kind.getInt(config.get(animator))
+                && !smooth.getBoolean(animator) && !fast.getBoolean(animator);
+    }
+
+    /** False while the brightness setting itself still moves to its new place. */
+    private boolean isSettingDone(Object animator) throws ReflectiveOperationException {
+        Object shown = setting.get(animator);
+        return (boolean) settingDone.invoke(shown) && (boolean) adjustmentDone.invoke(shown);
     }
 
     private static Field field(Class<?> owner, String name) throws NoSuchFieldException {

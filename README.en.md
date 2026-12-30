@@ -30,13 +30,14 @@ The numbers below come from one 46.5-second recording on an iQOO Z9 Turbo (V2352
 - **Waiting for a service that is off.** Every boost request still searches for that service, more than 2000 times in the recording. This takes about half of the time the system spends on the app launch step.
 - **Android's background statistics.** The system times every internal message, and its threads have to wait for one shared lock, more than 1200 times.
 
-Five more causes showed up in later recordings of 60 to 90 seconds, with the first parts already running:
+Six more causes showed up in later recordings of 60 to 90 seconds, with the first parts already running:
 
-- **Invisible dimming.** To save power, OriginOS dims the screen a little inside apps and raises it again on the home screen. Each time, that is 1200 tiny steps in 10 seconds, one for every frame, and takes almost one CPU core.
+- **Invisible dimming.** To save power, OriginOS dims the screen a little inside apps and raises it again on the home screen. When you come in from bright sun, the screen gets darker just as slowly. Each time, that is 1200 to about 1700 tiny steps in 10 seconds or more, one for every frame, and takes almost one CPU core.
 - **Answers from the small cores.** While an app opens or closes, the home screen keeps asking the system for something and stands still until the answer is there: 55 ms in all for every closed app. About half of the answers come from the small cores, where they take almost twice as long.
 - **Touches take a detour.** As soon as an accessibility app may touch the screen for you, every touch goes over the main thread of the system. In some recordings, 1 in 30 touches came more than 4 ms late, 29.5 ms at worst.
 - **Working out the windows again and again.** When an accessibility app may read the screen, the system works out the place of every window about 100 times a second while something moves, and locks the window manager each time. That app hears little before the windows stand still.
 - **Debug lines.** vivo's additions to Android write almost 1500 log lines a second while the home screen moves, even on the thread that draws.
+- **Audio permission checks while closing apps.** Each time you swipe an app away, Android checks again which of all the apps on the phone may record or change the sound, although nothing about that has changed. While closing over 20 apps in a row, this ran 50 times in 18 seconds and took the CPU away from the animation.
 
 Slow volume keys are a separate matter: at every press, Android waits 150 ms on purpose, in case the power key follows for a screenshot. Only then does the volume change and its bar appear. The threads that bring up the bar also get priority only once it is there.
 
@@ -52,12 +53,13 @@ The module only runs inside `system_server` and leaves the home screen (`com.bbk
 | Answers on the big cores | The same switch `/sys/rsc/rsc_boost`, for the threads of the system that answer. It only matters while the one who asks has priority, like the home screen during an animation |
 | No wait for a stopped service | Requests return at once, as they do in apps that are not allowed to use the service. It is no longer told that an app pauses or resumes either |
 | No background statistics | Removes `LooperStats`. Battery statistics per app are not affected |
-| Lighter slow dimming | Joins the steps of 0.1 seconds into one. The time and the final brightness stay the same. The brightness slider and the light sensor work as before |
+| Lighter slow dimming | Joins steps of up to 0.1 seconds into one, both for power-saving dimming and when the screen slowly darkens from bright light. The time and the final brightness stay the same. The brightness slider and brightening work as before |
 | Apps draw on the big cores | The same function `JniUtils.setThreadAffinity`, for the open app and the keyboard. Heavy apps were on the big cores already and change little. The home screen stays there even behind an app |
 | Touches go straight to the app | Removes the touch filter that `AccessibilityManagerService` sets up when an accessibility app may touch the screen. It comes back when that app performs a touch, and stays for another 10 seconds. TalkBack and magnification work as before |
 | Less work about windows | Gives `AccessibilityWindowsPopulator` breaks of 0.1 seconds while windows move. Whoever asks still gets the newest places at once. No breaks while the screen is magnified |
-| No debug lines from vivo | Turns on `persist.log.vlog.filter`, a filter that the log library of OriginOS already has, and sets `log.tag.HWUI` to `I`. Errors from apps and from Android are still logged |
+| No debug lines from vivo | Turns on `persist.log.vlog.filter`, a filter that the log library of OriginOS already has, sets `log.tag.HWUI` to `I` and `log.tag.HWComposer` to `W`. Errors from apps and from Android are still logged |
 | Volume keys answer sooner | Shortens the wait in `KeyCombinationManager`: none for volume up, 50 ms for volume down. From the press on, the threads that bring up the volume bar get priority through the same function OriginOS uses once the bar is there |
+| Closing apps costs less | Wraps `AudioService.mCacheWatcher` so other changes wait at least 5 seconds between audio permission checks. When you change a permission or install an app, Android still updates at once |
 
 The third and fifth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Resting, vivo's service takes care of it".
 
@@ -76,6 +78,8 @@ The first two rows were measured with version 3.2.0, the last one with version 3
 From version 3.5.1 to 3.6.1, the time from the swipe that closes an app to the first frame went down from 41 to 33 ms (median of 5 and 15 closed apps). Later versions have not been measured enough yet.
 
 From the press of volume up until the bar starts to appear, it takes 276 ms on average with version 3.6.3 (5 presses) and 92 ms with version 3.6.4 (8 presses). For volume down it is 250 and 145 ms (2 presses each). The phone was less busy when version 3.6.4 was measured, so part of the difference may come from that.
+
+In version 3.6.5, the two main changes passed simulation tests: dimming from 700 to 602 nit dropped from 1728 to 125 steps, and closing 22 apps dropped from 73 to 5 permission checks. Real-phone frame improvements for version 3.6.5 have not been measured yet.
 
 ## Installation
 

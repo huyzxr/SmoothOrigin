@@ -18,7 +18,9 @@ final class DebugLines implements Part {
     private static final String[][] SETTINGS = {
             {FILTER, "1", "0"},
             // The drawing thread notes every picture inside another one. Its warnings stay.
-            {"log.tag.HWUI", "I", ""}};
+            {"log.tag.HWUI", "I", ""},
+            // The thread that composes the screen notes every picture that needs the graphics chip.
+            {"log.tag.HWComposer", "W", ""}};
 
     private final Class<?> properties = Class.forName("android.os.SystemProperties");
 

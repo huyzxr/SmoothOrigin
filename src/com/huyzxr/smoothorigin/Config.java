@@ -3,7 +3,7 @@ package com.huyzxr.smoothorigin;
 /** Names shared by the app and by the part that runs inside the system. */
 final class Config {
     /** Must match the manifest: tells the app whether the system still runs an older copy of the module. */
-    static final int VERSION = 364;
+    static final int VERSION = 365;
 
     static final String LAUNCHER = "com.bbk.launcher2";
     static final String SYSTEM_SCOPE = "system";

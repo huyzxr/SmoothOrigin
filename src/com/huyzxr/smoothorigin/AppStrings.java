@@ -146,10 +146,10 @@ final class AppStrings {
                                 + "Thống kê pin vẫn như cũ.",
                         "hơn 1200 lần", "phải chờ nhau trong 46 giây, khi chưa có mô-đun"),
                 new Improvement("Chỉnh sáng ngầm nhẹ hơn",
-                        "Để đỡ tốn pin, OriginOS hạ sáng một chút khi bạn vào app và nâng lại ở màn hình chính. Mỗi lần "
-                                + "như vậy nó chỉnh từng nấc rất nhỏ ở mọi khung hình trong 10 giây, tốn gần một nhân "
-                                + "CPU. Mô-đun gộp lại còn 10 nấc mỗi giây, mắt vẫn không thấy, nên máy rảnh hơn để vẽ. "
-                                + "Thời gian và độ sáng cuối không đổi.",
+                        "Để đỡ tốn pin, OriginOS hạ sáng một chút khi bạn vào app và nâng lại ở màn hình chính. Khi bạn "
+                                + "từ ngoài nắng vào chỗ tối, màn hình cũng tối dần như vậy. Mỗi lần nó chỉnh từng nấc "
+                                + "rất nhỏ ở mọi khung hình trong hơn 10 giây, tốn gần một nhân CPU. Mô-đun gộp các nấc "
+                                + "lại, mắt vẫn không thấy, nên máy rảnh hơn để vẽ. Thời gian và độ sáng cuối không đổi.",
                         "1200 → 101 nấc", "cho mỗi lần đổi sáng, khi chạy thử"),
                 new Improvement("Vẽ app trên nhân CPU lớn",
                         "Khi chỉ có ít thứ để vẽ, hệ thống để việc vẽ cho nhân nhỏ dù nhân lớn đang rảnh. Mô-đun giữ app "
@@ -179,7 +179,13 @@ final class AppStrings {
                                 + "hình không, rồi mới đổi âm lượng và hiện thanh. Mô-đun bỏ khoảng chờ này ở phím "
                                 + "tăng, chỉ giữ 50 ms ở phím giảm, và cho các luồng hiện thanh âm lượng chạy trước "
                                 + "ngay từ lúc bạn nhấn. Chụp màn hình bằng hai phím vẫn dùng được.",
-                        "150 ms", "chờ phím nguồn ở mỗi lần nhấn, khi chưa có phần này"));
+                        "150 ms", "chờ phím nguồn ở mỗi lần nhấn, khi chưa có phần này"),
+                new Improvement("Đóng app đỡ tốn CPU",
+                        "Mỗi lần bạn vuốt đóng một app, Android dò lại quyền thu âm và âm thanh của mọi app trong máy, dù "
+                                + "không quyền nào đổi. Đóng nhiều app liền nhau thì việc này lặp đi lặp lại, giành CPU "
+                                + "đúng lúc hiệu ứng đang chạy. Mô-đun gộp lại, cách nhau ít nhất 5 giây mới dò một lần. "
+                                + "Khi bạn cho phép hay chặn một quyền, Android vẫn cập nhật ngay như cũ.",
+                        "50 lần", "dò lại trong 18 giây đóng hơn 20 app, khi chưa có phần này"));
         s.sources = "Nguồn";
         s.author = "Tác giả";
         s.sourceCode = "Mã nguồn của mô-đun này";
@@ -261,9 +267,10 @@ final class AppStrings {
                         "over 1200", "waits in 46 seconds, without the module"),
                 new Improvement("Lighter slow dimming",
                         "To save power, OriginOS dims the screen a little inside apps and raises it again on the home "
-                                + "screen. Each time it takes a tiny step at every frame for 10 seconds, which costs "
-                                + "almost one CPU core. The module makes it 10 steps a second, still too small to see, "
-                                + "which leaves more room for drawing. The time and the final brightness are the same.",
+                                + "screen. When you come in from bright sun, the screen gets darker just as slowly. Each "
+                                + "time it takes a tiny step at every frame for 10 seconds or more, which costs almost "
+                                + "one CPU core. The module joins the steps, still too small to see, which leaves more "
+                                + "room for drawing. The time and the final brightness are the same.",
                         "1200 → 101", "steps for each change, in a test"),
                 new Improvement("Apps draw on the big cores",
                         "When there is little to draw, the system leaves it to the small cores although the big ones are "
@@ -295,7 +302,14 @@ final class AppStrings {
                                 + "screenshot. Only then does the volume change and its bar appear. The module takes this "
                                 + "wait away for volume up, leaves 50 ms for volume down, and puts the threads that bring "
                                 + "up the bar ahead of others from the press on. Screenshots with both keys still work.",
-                        "150 ms", "waiting for the power key at every press, without this part"));
+                        "150 ms", "waiting for the power key at every press, without this part"),
+                new Improvement("Closing apps costs less",
+                        "Each time you swipe an app away, Android checks again which of all the apps on the phone may "
+                                + "record or change the sound, although nothing about that has changed. When you close "
+                                + "many in a row, this repeats over and over and takes the CPU away from the animation "
+                                + "that is running. The module leaves at least 5 seconds between two checks. When you "
+                                + "allow or deny something, Android still notices at once.",
+                        "50", "checks in 18 seconds of closing over 20 apps, without this part"));
         s.sources = "Sources";
         s.author = "Author";
         s.sourceCode = "Source code of this module";
@@ -367,9 +381,9 @@ final class AppStrings {
                                 + "模块关闭这项记录，它们就不再互相妨碍。电池统计不受影响。",
                         "1200 多次", "没有模块时，46 秒内的等待次数"),
                 new Improvement("缓慢调光更省力",
-                        "为了省电，OriginOS 在应用里会略微调低亮度，回到桌面再调高。每次都在 10 秒内逐帧微调，"
-                                + "几乎占用一个 CPU 核心。模块合并成每秒 10 级，肉眼仍然看不出，把时间留给绘制。"
-                                + "所需时间和最终亮度不变。",
+                        "为了省电，OriginOS 在应用里会略微调低亮度，回到桌面再调高。从阳光下走进暗处时，屏幕也会这样慢慢变暗。"
+                                + "每次都要在 10 秒以上的时间里逐帧微调，几乎占用一个 CPU 核心。模块把这些小步合并，"
+                                + "肉眼仍然看不出，把时间留给绘制。所需时间和最终亮度不变。",
                         "1200 → 101 级", "每次调光的级数，测试中"),
                 new Improvement("应用绘制使用大核",
                         "要画的内容不多时，系统会交给小核，即使大核正空着。模块让前台应用和键盘留在大核上，轻量应用的画面更早完成。"
@@ -393,7 +407,12 @@ final class AppStrings {
                         "每次按下音量键，Android 都会特意等一等，看您是否接着按电源键截屏，之后才调节音量并显示音量条。"
                                 + "模块取消了音量加键的等待，音量减键只保留 50 毫秒，并从按下那一刻起让显示音量条的线程优先运行。"
                                 + "双键截屏仍可使用。",
-                        "150 毫秒", "没有这一项时，每次按键等待电源键的时间"));
+                        "150 毫秒", "没有这一项时，每次按键等待电源键的时间"),
+                new Improvement("关闭应用更省力",
+                        "每划掉一个应用，Android 都会重新检查手机里所有应用的录音和音频权限，尽管权限并没有变化。"
+                                + "连续关闭多个应用时，这项工作不断重复，正好在动画播放时抢占 CPU。模块让两次检查至少间隔 5 秒。"
+                                + "您授予或撤销权限时，Android 仍会立即更新。",
+                        "50 次", "没有这一项时，18 秒内关闭 20 多个应用所引起的检查"));
         s.sources = "来源";
         s.author = "作者";
         s.sourceCode = "本模块的源代码";
@@ -475,10 +494,10 @@ final class AppStrings {
                         "более 1200", "ожиданий за 46 секунд, без модуля"),
                 new Improvement("Лёгкая подстройка яркости",
                         "Ради экономии заряда OriginOS слегка снижает яркость в приложениях и возвращает её на рабочем "
-                                + "столе. Каждый раз она 10 секунд меняет яркость крошечным шагом в каждом кадре и "
-                                + "занимает почти целое ядро процессора. Модуль оставляет 10 шагов в секунду, глаз их "
-                                + "по-прежнему не замечает, и на рисование остаётся больше времени. Длительность и "
-                                + "итоговая яркость те же.",
+                                + "столе. Когда вы заходите с яркого солнца в тень, экран темнеет так же медленно. Каждый "
+                                + "раз система 10 секунд и дольше меняет яркость крошечным шагом в каждом кадре и "
+                                + "занимает почти целое ядро процессора. Модуль объединяет шаги, глаз их по-прежнему не "
+                                + "замечает, и на рисование остаётся больше времени. Длительность и итоговая яркость те же.",
                         "1200 → 101", "шагов на одно изменение, в тесте"),
                 new Improvement("Отрисовка на больших ядрах",
                         "Когда рисовать нужно немного, система оставляет это малым ядрам, хотя большие свободны. Модуль "
@@ -512,7 +531,14 @@ final class AppStrings {
                                 + "Модуль убирает это ожидание при увеличении громкости, оставляет 50 мс при уменьшении "
                                 + "и с момента нажатия пускает вперёд потоки, которые выводят шкалу. Снимок экрана двумя "
                                 + "кнопками по-прежнему работает.",
-                        "150 мс", "ожидание кнопки питания при каждом нажатии, без этой части"));
+                        "150 мс", "ожидание кнопки питания при каждом нажатии, без этой части"),
+                new Improvement("Закрывать приложения легче",
+                        "Каждый раз, когда вы смахиваете приложение, Android заново проверяет, каким из всех приложений "
+                                + "можно записывать звук и менять его настройки, хотя ничего не изменилось. Если закрыть "
+                                + "много приложений подряд, проверка повторяется снова и снова и отнимает процессор у "
+                                + "анимации. Модуль оставляет между проверками не меньше 5 секунд. Когда вы даёте или "
+                                + "отзываете разрешение, Android узнаёт об этом сразу, как и раньше.",
+                        "50", "проверок за 18 секунд, пока закрывали более 20 приложений, без этой части"));
         s.sources = "Источники";
         s.author = "Автор";
         s.sourceCode = "Исходный код этого модуля";
