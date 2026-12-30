@@ -8,7 +8,7 @@
 
 </div>
 
-SmoothOrigin is an LSPosed module (libxposed API 102) for vivo / iQOO phones on OriginOS 6. The animations keep their stock look, bounce and blur. The module only removes what makes the system miss frames.
+SmoothOrigin is an LSPosed module (libxposed API 102) for vivo / iQOO phones on OriginOS 6. The animations keep their stock look, bounce and blur. The module only removes what makes the system miss frames. It also makes the volume keys answer sooner.
 
 > **OriginOS 6 (Android 16) only.** So far it has only run on an iQOO Z9 Turbo (V2352A). It has not been tried on OriginOS 5 or 7.
 
@@ -38,6 +38,8 @@ Five more causes showed up in later recordings of 60 to 90 seconds, with the fir
 - **Working out the windows again and again.** When an accessibility app may read the screen, the system works out the place of every window about 100 times a second while something moves, and locks the window manager each time. That app hears little before the windows stand still.
 - **Debug lines.** vivo's additions to Android write almost 1500 log lines a second while the home screen moves, even on the thread that draws.
 
+Slow volume keys are a separate matter: at every press, Android waits 150 ms on purpose, in case the power key follows for a screenshot. Only then does the volume change and its bar appear. The threads that bring up the bar also get priority only once it is there.
+
 ## How it works
 
 The module only runs inside `system_server` and leaves the home screen (`com.bbk.launcher2`) alone, so it stays clear of modules that change the animations there. Each part works on its own: if a phone lacks one, the others still run, and the app shows the state of each part.
@@ -55,6 +57,7 @@ The module only runs inside `system_server` and leaves the home screen (`com.bbk
 | Touches go straight to the app | Removes the touch filter that `AccessibilityManagerService` sets up when an accessibility app may touch the screen. It comes back when that app performs a touch, and stays for another 10 seconds. TalkBack and magnification work as before |
 | Less work about windows | Gives `AccessibilityWindowsPopulator` breaks of 0.1 seconds while windows move. Whoever asks still gets the newest places at once. No breaks while the screen is magnified |
 | No debug lines from vivo | Turns on `persist.log.vlog.filter`, a filter that the log library of OriginOS already has, and sets `log.tag.HWUI` to `I`. Errors from apps and from Android are still logged |
+| Volume keys answer sooner | Shortens the wait in `KeyCombinationManager`: none for volume up, 50 ms for volume down. From the press on, the threads that bring up the volume bar get priority through the same function OriginOS uses once the bar is there |
 
 The third and fifth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Resting, vivo's service takes care of it".
 
@@ -71,6 +74,8 @@ Measured on a V2352A with Android's own counters during normal use:
 The first two rows were measured with version 3.2.0, the last one with version 3.3.0 in 60-second recordings. The phone was not used in exactly the same way before and after, so take these numbers as a rough guide.
 
 From version 3.5.1 to 3.6.1, the time from the swipe that closes an app to the first frame went down from 41 to 33 ms (median of 5 and 15 closed apps). Later versions have not been measured enough yet.
+
+From the press of volume up until the bar starts to appear, it takes 276 ms on average with version 3.6.3 (5 presses) and 92 ms with version 3.6.4 (8 presses). For volume down it is 250 and 145 ms (2 presses each). The phone was less busy when version 3.6.4 was measured, so part of the difference may come from that.
 
 ## Installation
 
@@ -89,6 +94,7 @@ The app has no switch. To turn it off, disable the module in LSPosed and do a so
 - OriginOS 6 only. If a phone lacks one of vivo's functions, that part says "Not possible on this phone" and the others still run.
 - Chips without small CPU cores, such as the Snapdragon 8 Elite: the parts for composing and for drawing apps stay off, so that the work is not squeezed onto 2 cores. Not tried on such chips yet.
 - Accessibility apps hear about a new window up to about 0.1 seconds later. The first touch of an app that taps for you may also come a little later after a rest.
+- When you take a screenshot and press volume down first and the power key more than 50 ms later, the screenshot is still taken, but the volume goes down one step and the volume bar may be in the picture. Pressing the power key together with volume up may also raise the volume one step.
 - Once, while apps were switched very quickly, the system's message queue filled up for a moment and Google Play Services crashed. It is not clear yet whether the module has anything to do with it.
 - The effect on battery and temperature has not been measured.
 

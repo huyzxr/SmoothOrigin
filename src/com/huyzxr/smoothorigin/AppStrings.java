@@ -173,7 +173,13 @@ final class AppStrings {
                                 + "phần quản lý cửa sổ bắt việc khác phải chờ. Chỉ người lập trình của vivo cần những "
                                 + "dòng này. Mô-đun bật bộ lọc có sẵn của OriginOS để bỏ chúng trước khi ghi. Lỗi của "
                                 + "app và của Android vẫn được ghi.",
-                        "gần 1500 dòng", "mỗi giây khi màn hình chính chuyển động, khi chưa có phần này"));
+                        "gần 1500 dòng", "mỗi giây khi màn hình chính chuyển động, khi chưa có phần này"),
+                new Improvement("Phím âm lượng đáp lại sớm hơn",
+                        "Mỗi lần bạn nhấn phím âm lượng, Android cố ý chờ xem bạn có nhấn thêm phím nguồn để chụp màn "
+                                + "hình không, rồi mới đổi âm lượng và hiện thanh. Mô-đun bỏ khoảng chờ này ở phím "
+                                + "tăng, chỉ giữ 50 ms ở phím giảm, và cho các luồng hiện thanh âm lượng chạy trước "
+                                + "ngay từ lúc bạn nhấn. Chụp màn hình bằng hai phím vẫn dùng được.",
+                        "150 ms", "chờ phím nguồn ở mỗi lần nhấn, khi chưa có phần này"));
         s.sources = "Nguồn";
         s.author = "Tác giả";
         s.sourceCode = "Mã nguồn của mô-đun này";
@@ -283,7 +289,13 @@ final class AppStrings {
                                 + "draws and while the window manager keeps others waiting. Only vivo's developers need "
                                 + "these lines. The module turns on a filter that OriginOS already has, so they are "
                                 + "dropped before they are written. Errors from apps and from Android are still logged.",
-                        "almost 1500", "lines a second while the home screen moves, without this part"));
+                        "almost 1500", "lines a second while the home screen moves, without this part"),
+                new Improvement("Volume keys answer sooner",
+                        "At every press of a volume key, Android waits on purpose, in case the power key follows for a "
+                                + "screenshot. Only then does the volume change and its bar appear. The module takes this "
+                                + "wait away for volume up, leaves 50 ms for volume down, and puts the threads that bring "
+                                + "up the bar ahead of others from the press on. Screenshots with both keys still work.",
+                        "150 ms", "waiting for the power key at every press, without this part"));
         s.sources = "Sources";
         s.author = "Author";
         s.sourceCode = "Source code of this module";
@@ -376,7 +388,12 @@ final class AppStrings {
                         "vivo 加入 Android 的部分几乎把每一步都写进日志，连负责绘制的线程也在写，窗口管理让其他任务等待时也在写。"
                                 + "只有 vivo 的开发者需要这些内容。模块开启 OriginOS 自带的过滤开关，在写入之前就丢弃它们。"
                                 + "应用和 Android 的错误仍会记录。",
-                        "近 1500 行", "没有这一项时，桌面动画期间每秒的日志行数"));
+                        "近 1500 行", "没有这一项时，桌面动画期间每秒的日志行数"),
+                new Improvement("音量键响应更早",
+                        "每次按下音量键，Android 都会特意等一等，看您是否接着按电源键截屏，之后才调节音量并显示音量条。"
+                                + "模块取消了音量加键的等待，音量减键只保留 50 毫秒，并从按下那一刻起让显示音量条的线程优先运行。"
+                                + "双键截屏仍可使用。",
+                        "150 毫秒", "没有这一项时，每次按键等待电源键的时间"));
         s.sources = "来源";
         s.author = "作者";
         s.sourceCode = "本模块的源代码";
@@ -488,7 +505,14 @@ final class AppStrings {
                                 + "управление окнами заставляет других ждать. Эти строки нужны только разработчикам vivo. "
                                 + "Модуль включает фильтр, который уже есть в OriginOS, и они отбрасываются до записи. "
                                 + "Ошибки приложений и Android записываются, как и раньше.",
-                        "почти 1500", "строк в секунду, пока главный экран движется, без этой части"));
+                        "почти 1500", "строк в секунду, пока главный экран движется, без этой части"),
+                new Improvement("Клавиши громкости отвечают раньше",
+                        "При каждом нажатии клавиши громкости Android намеренно ждёт: вдруг вслед за ней вы нажмёте "
+                                + "кнопку питания для снимка экрана. Только потом меняется громкость и появляется шкала. "
+                                + "Модуль убирает это ожидание при увеличении громкости, оставляет 50 мс при уменьшении "
+                                + "и с момента нажатия пускает вперёд потоки, которые выводят шкалу. Снимок экрана двумя "
+                                + "кнопками по-прежнему работает.",
+                        "150 мс", "ожидание кнопки питания при каждом нажатии, без этой части"));
         s.sources = "Источники";
         s.author = "Автор";
         s.sourceCode = "Исходный код этого модуля";

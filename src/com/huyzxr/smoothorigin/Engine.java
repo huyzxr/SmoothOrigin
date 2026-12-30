@@ -125,6 +125,7 @@ final class Engine {
         add("direct touch", () -> new DirectTouch(module, system));
         add("window reports", () -> new WindowReports(module, system));
         add("debug lines", DebugLines::new);
+        add("volume keys", () -> new VolumeKeys(module, system));
         refresh();
     }
 

@@ -8,7 +8,7 @@
 
 </div>
 
-SmoothOrigin là mô-đun LSPosed (libxposed API 102) cho vivo / iQOO chạy OriginOS 6. Mô-đun giữ hình dáng, độ nảy và độ mờ gốc của hiệu ứng, chỉ bỏ những chỗ khiến hệ thống vẽ không kịp.
+SmoothOrigin là mô-đun LSPosed (libxposed API 102) cho vivo / iQOO chạy OriginOS 6. Mô-đun giữ hình dáng, độ nảy và độ mờ gốc của hiệu ứng, chỉ bỏ những chỗ khiến hệ thống vẽ không kịp. Nó cũng giúp phím âm lượng đáp lại sớm hơn.
 
 > **Chỉ dành cho OriginOS 6 (Android 16).** Mới chạy thử trên iQOO Z9 Turbo (V2352A). Chưa thử trên OriginOS 5 và 7.
 
@@ -38,6 +38,8 @@ Năm nguyên nhân sau lộ ra trong các bản ghi sau đó, dài 60 đến 90 
 - **Tính lại vị trí cửa sổ.** Khi một app trợ năng được phép đọc màn hình, hệ thống tính lại vị trí mọi cửa sổ khoảng 100 lần mỗi giây lúc có chuyển động và khóa phần quản lý cửa sổ mỗi lần. App đó hầu như chỉ được báo khi cửa sổ đã đứng yên.
 - **Dòng gỡ lỗi.** Phần vivo thêm vào Android ghi gần 1500 dòng nhật ký mỗi giây khi màn hình chính chuyển động, kể cả ở luồng đang vẽ.
 
+Phím âm lượng đáp lại chậm là chuyện khác: mỗi lần nhấn, Android cố ý chờ 150 ms xem có nhấn thêm phím nguồn để chụp màn hình không, rồi mới đổi âm lượng và hiện thanh. Các luồng đưa thanh lên màn hình cũng chỉ được ưu tiên khi thanh đã hiện.
+
 ## Cách hoạt động
 
 Mô-đun chỉ chạy trong `system_server`, không can thiệp vào màn hình chính (`com.bbk.launcher2`), nên không đụng tới các mô-đun đổi hiệu ứng ở đó. Mỗi phần chạy riêng: máy thiếu một phần thì các phần còn lại vẫn chạy, và app ghi rõ từng phần.
@@ -55,6 +57,7 @@ Mô-đun chỉ chạy trong `system_server`, không can thiệp vào màn hình 
 | Chạm đi thẳng tới app | Gỡ bộ lọc cảm ứng mà `AccessibilityManagerService` đặt khi một app trợ năng được phép tự chạm. Bộ lọc trở lại khi app đó chạm và ở thêm 10 giây. TalkBack và phóng to màn hình vẫn như cũ |
 | Bớt tính vị trí cửa sổ | Cho `AccessibilityWindowsPopulator` nghỉ 0,1 giây giữa các lần tính khi cửa sổ đang di chuyển. Ai chủ động hỏi thì vẫn có ngay vị trí mới nhất. Không nghỉ khi đang phóng to màn hình |
 | Bỏ dòng gỡ lỗi của vivo | Bật `persist.log.vlog.filter`, bộ lọc có sẵn trong thư viện nhật ký của OriginOS, và đặt `log.tag.HWUI` thành `I`. Lỗi của app và của Android vẫn được ghi |
+| Phím âm lượng đáp lại sớm hơn | Rút ngắn khoảng chờ trong `KeyCombinationManager`: phím tăng không chờ, phím giảm chờ 50 ms. Từ lúc nhấn, các luồng đưa thanh âm lượng lên màn hình được ưu tiên bằng chính hàm mà OriginOS dùng khi thanh đã hiện |
 
 Phần thứ ba và thứ năm chỉ làm việc khi dịch vụ `vivo-vperf-hal-1-0` đang tắt. Dịch vụ đang chạy thì app ghi "Đang nghỉ, dịch vụ của vivo đã lo".
 
@@ -71,6 +74,8 @@ Phần thứ ba và thứ năm chỉ làm việc khi dịch vụ `vivo-vperf-hal
 Hai dòng đầu đo với bản 3.2.0. Dòng cuối đo với bản 3.3.0, trong các bản ghi 60 giây. Việc làm trước và sau không giống hẳn nhau, nên các số này chỉ để tham khảo.
 
 Từ bản 3.5.1 lên 3.6.1, thời gian từ lúc vuốt đóng app tới khung hình đầu tiên giảm từ 41 xuống 33 ms (trung vị của 5 và 15 lần đóng app). Chưa đo đủ với các bản sau đó.
+
+Từ lúc nhấn phím tăng âm lượng tới khi thanh bắt đầu hiện mất trung bình 276 ms với bản 3.6.3 (5 lần nhấn) và 92 ms với bản 3.6.4 (8 lần nhấn). Với phím giảm là 250 và 145 ms (mỗi bản 2 lần nhấn). Lúc đo bản 3.6.4, máy rảnh hơn, nên một phần chênh lệch có thể nhờ vậy.
 
 ## Cài đặt
 
@@ -89,6 +94,7 @@ App không có công tắc. Muốn tắt thì tắt mô-đun trong LSPosed rồi
 - Chỉ dành cho OriginOS 6. Máy thiếu hàm nào của vivo thì phần đó hiện "Máy không cho phép", các phần khác vẫn chạy.
 - Chip không có nhân CPU nhỏ, như Snapdragon 8 Elite: phần ghép hình và phần vẽ app tự nghỉ, để không dồn việc vào 2 nhân. Chưa thử trên các chip này.
 - App trợ năng biết có cửa sổ mới trễ hơn tối đa khoảng 0,1 giây. Lần chạm đầu của app tự động chạm, sau một lúc nghỉ, cũng có thể trễ một chút.
+- Khi chụp màn hình, nếu nhấn phím giảm âm lượng trước và phím nguồn sau đó hơn 50 ms thì ảnh vẫn được chụp, nhưng âm lượng giảm một nấc và thanh âm lượng có thể dính vào ảnh. Nhấn phím nguồn cùng phím tăng cũng có thể làm âm lượng tăng một nấc.
 - Một lần, khi đổi app rất nhanh, hàng đợi tin nhắn của hệ thống đầy trong chốc lát và Google Play Services bị văng. Chưa rõ có liên quan tới mô-đun không.
 - Chưa đo ảnh hưởng tới pin và nhiệt độ.
 
