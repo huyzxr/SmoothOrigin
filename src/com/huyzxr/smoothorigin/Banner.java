@@ -21,7 +21,7 @@ final class Banner extends Drawable {
     private final int light;
     private final int dark;
     private final boolean curved;
-    private final float radius;
+    private float radius;
     private final float unit;
 
     /** The dark end is at the bottom left, where the text is. */
@@ -34,6 +34,14 @@ final class Banner extends Drawable {
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeCap(Paint.Cap.ROUND);
         stroke.setColor(0xFFFFFFFF);
+    }
+
+    /** The intro starts with square corners and rounds them on the way. */
+    void round(float corner) {
+        if (corner != radius) {
+            radius = corner;
+            onBoundsChange(getBounds());
+        }
     }
 
     @Override

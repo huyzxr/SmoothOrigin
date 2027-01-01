@@ -1,5 +1,6 @@
 package com.huyzxr.smoothorigin;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
@@ -13,6 +14,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Display;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Toast;
 
@@ -58,6 +60,7 @@ public final class MainActivity extends Activity implements Screen.Actions {
     /** What GitHub answered, so that a page built anew has it at once. */
     private GithubProfile profile;
     private Release release;
+    private Intro intro;
 
     private static void refreshVisible() {
         MainActivity activity = visible.get();
@@ -73,6 +76,52 @@ public final class MainActivity extends Activity implements Screen.Actions {
         prefs = getSharedPreferences(Config.PREFS, MODE_PRIVATE);
         openedAt = SystemClock.uptimeMillis();
         build();
+        // Only on a fresh start: not when the page is rebuilt after a turn of the phone or a return to the app.
+        if (state == null && ValueAnimator.areAnimatorsEnabled()) {
+            playIntro();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (intro != null) {
+            intro.cutShort();
+        }
+        super.onStop();
+    }
+
+    private void playIntro() {
+        Screen page = screen;
+        page.prepareEntrance();
+        intro = new Intro(this, page.statusView(), page::statusLook, page.statusCorner(), text.subtitle,
+                new Intro.Listener() {
+                    @Override
+                    public void landing() {
+                        colorBars(isDark(prefs.getInt(Config.KEY_THEME, 0)), screen.background());
+                        page.enterPage();
+                    }
+
+                    @Override
+                    public void done(boolean cutShort) {
+                        intro = null;
+                        colorBars(isDark(prefs.getInt(Config.KEY_THEME, 0)), screen.background());
+                        if (cutShort) {
+                            page.showAll();
+                        } else {
+                            page.enterStatus();
+                        }
+                    }
+                });
+        addContentView(intro, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        colorBars(true, Intro.BACKGROUND);
+    }
+
+    private void colorBars(boolean dark, int color) {
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        getWindow().getDecorView().setSystemUiVisibility(dark ? 0
+                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     }
 
     @Override
@@ -95,10 +144,7 @@ public final class MainActivity extends Activity implements Screen.Actions {
         screen.showSettings(settings);
         showGithub();
         setContentView(screen.view());
-        getWindow().setStatusBarColor(screen.background());
-        getWindow().setNavigationBarColor(screen.background());
-        getWindow().getDecorView().setSystemUiVisibility(dark ? 0
-                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        colorBars(dark, screen.background());
     }
 
     private boolean isDark(int theme) {

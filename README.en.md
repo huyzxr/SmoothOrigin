@@ -63,6 +63,8 @@ The module only runs inside `system_server` and leaves the home screen (`com.bbk
 
 The third and fifth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Resting, vivo's service takes care of it". The ninth and tenth parts only work while an accessibility app needs them. Without one, the app says "Resting, starts by itself when an accessibility app needs it".
 
+When the app is started, an intro of about 4 seconds plays: the icon draws itself and then shrinks into the status card. Tap the screen to skip it.
+
 ## Results
 
 Measured on a V2352A with Android's own counters during normal use:

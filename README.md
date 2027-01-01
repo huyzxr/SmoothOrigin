@@ -63,6 +63,8 @@ Mô-đun chỉ chạy trong `system_server`, không can thiệp vào màn hình 
 
 Phần thứ ba và thứ năm chỉ làm việc khi dịch vụ `vivo-vperf-hal-1-0` đang tắt. Dịch vụ đang chạy thì app ghi "Đang nghỉ, dịch vụ của vivo đã lo". Phần thứ chín và thứ mười chỉ làm việc khi có app trợ năng cần đến. Không có thì app ghi "Đang nghỉ, tự bật khi có app trợ năng cần đến".
 
+Khi mở app từ đầu có một đoạn intro khoảng 4 giây: icon tự vẽ ra rồi thu lại thành ô trạng thái. Chạm màn hình để bỏ qua.
+
 ## Kết quả
 
 Đo trên V2352A bằng bộ đếm có sẵn của Android, lúc dùng bình thường:

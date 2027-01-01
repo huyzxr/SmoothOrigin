@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar" />
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <!-- The intro starts on this colour; without it the start would flash white first. -->
+        <item name="android:windowBackground">@color/intro</item>
+    </style>
 </resources>

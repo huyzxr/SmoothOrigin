@@ -1,5 +1,6 @@
 package com.huyzxr.smoothorigin;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -12,6 +13,8 @@ import android.transition.TransitionManager;
 import android.transition.TransitionSet;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -55,6 +58,7 @@ final class Screen {
     private static final int AMBER = 0xFFE58A1F;
     private static final int BLUE = 0xFF2563EB;
     private static final int UNFOLD_MS = 220;
+    private static final int CARD_CORNER = 28;
 
     private final Look look;
     private final AppStrings text;
@@ -76,6 +80,10 @@ final class Screen {
     private ImageView avatar;
     private TextView authorName;
     private TextView authorBio;
+    private Mood mood = Mood.WAITING;
+    private int running;
+    private int resting;
+    private ValueAnimator counter;
 
     /** The refresh rate is the highest the display can do; theme and language are the saved positions. */
     Screen(Context context, AppStrings text, boolean dark, int refreshRate, int theme, int language, String author,
@@ -132,7 +140,10 @@ final class Screen {
 
     /** Without an answer from the system part the marks stay empty. */
     void showStatus(Mood mood, String title, String details, String button, Runnable action) {
-        status.setBackground(new Banner(mood.light, mood.dark, mood == Mood.GOOD, look.dp(28), look.dp(1)));
+        stopCounting();
+        running = 0;
+        this.mood = mood;
+        status.setBackground(statusLook());
         statusIcon.setImageResource(mood == Mood.GOOD ? R.drawable.ic_check
                 : mood == Mood.WAITING ? R.drawable.ic_minus : R.drawable.ic_alert);
         statusTitle.setText(title);
@@ -162,8 +173,10 @@ final class Screen {
             showStatus(Mood.ATTENTION, text.noKiller, text.noKillerText, text.noKillerButton,
                     () -> actions.open(killerPage));
         } else if (all || running > 0) {
-            showStatus(all ? Mood.GOOD : Mood.ATTENTION, all ? text.on : text.partly,
-                    String.format(resting > 0 ? text.runningAndResting : text.running, running, resting), null, null);
+            showStatus(all ? Mood.GOOD : Mood.ATTENTION, all ? text.on : text.partly, count(running, resting), null,
+                    null);
+            this.running = running;
+            this.resting = resting;
         } else {
             showStatus(Mood.BAD, text.unsupported, text.unsupportedText, null, null);
         }
@@ -176,6 +189,10 @@ final class Screen {
                 case UNAVAILABLE -> mark(i, R.drawable.ic_alert, Color.WHITE, AMBER, text.notPossible);
             }
         }
+    }
+
+    private String count(int running, int resting) {
+        return String.format(resting > 0 ? text.runningAndResting : text.running, running, resting);
     }
 
     private void mark(int position, int icon, int color, int fill, String note) {
@@ -210,6 +227,100 @@ final class Screen {
         status.addView(statusText, Look.fullWidth(look.dp(2)));
         status.addView(statusButton, own);
         return status;
+    }
+
+    // ---- after the intro ----
+
+    /** The card the intro turns into, and a second copy of its background to draw on the way. */
+    View statusView() {
+        return status;
+    }
+
+    Banner statusLook() {
+        return new Banner(mood.light, mood.dark, mood == Mood.GOOD, look.dp(CARD_CORNER), look.dp(1));
+    }
+
+    float statusCorner() {
+        return look.dp(CARD_CORNER);
+    }
+
+    /** What is on the status card waits for the intro. */
+    void prepareEntrance() {
+        for (int i = 0; i < status.getChildCount(); i++) {
+            status.getChildAt(i).setAlpha(0);
+        }
+        for (int i = 0; i < page.getChildCount(); i++) {
+            if (page.getChildAt(i) != status) {
+                page.getChildAt(i).setAlpha(0);
+            }
+        }
+        marks.forEach(mark -> {
+            mark.setScaleX(0);
+            mark.setScaleY(0);
+        });
+    }
+
+    /** Everything around the status card comes up, one after the other. */
+    void enterPage() {
+        int order = 0;
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View child = page.getChildAt(i);
+            if (child != status) {
+                child.setTranslationY(look.dp(32));
+                child.animate().alpha(1).translationY(0).setStartDelay(110 + 60L * order++).setDuration(580)
+                        .setInterpolator(new DecelerateInterpolator(2));
+            }
+        }
+    }
+
+    /** The card fills in: the count runs up and the ticks appear one by one. */
+    void enterStatus() {
+        for (int i = 0; i < status.getChildCount(); i++) {
+            status.getChildAt(i).animate().alpha(1).setStartDelay(80L * i).setDuration(360);
+        }
+        for (int i = 0; i < marks.size(); i++) {
+            marks.get(i).animate().scaleX(1).scaleY(1).setStartDelay(55L * i).setDuration(380)
+                    .setInterpolator(new OvershootInterpolator(1.4f));
+        }
+        if (running > 0) {
+            int total = running;
+            int others = resting;
+            counter = ValueAnimator.ofInt(0, total);
+            counter.setDuration(950);
+            counter.setInterpolator(new DecelerateInterpolator());
+            counter.addUpdateListener(step -> statusText.setText(count((int) step.getAnimatedValue(), others)));
+            counter.start();
+        }
+    }
+
+    /** The intro was cut short: everything is simply there. */
+    void showAll() {
+        for (int i = 0; i < page.getChildCount(); i++) {
+            still(page.getChildAt(i));
+        }
+        for (int i = 0; i < status.getChildCount(); i++) {
+            still(status.getChildAt(i));
+        }
+        marks.forEach(Screen::still);
+        if (running > 0) {
+            stopCounting();
+            statusText.setText(count(running, resting));
+        }
+    }
+
+    private static void still(View view) {
+        view.animate().cancel();
+        view.setAlpha(1);
+        view.setTranslationY(0);
+        view.setScaleX(1);
+        view.setScaleY(1);
+    }
+
+    private void stopCounting() {
+        if (counter != null) {
+            counter.cancel();
+            counter = null;
+        }
     }
 
     // ---- new version ----
