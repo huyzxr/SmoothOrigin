@@ -25,8 +25,10 @@ final class AppStrings {
     String on;
     String partly;
     String running;
+    String runningAndResting;
     String notNeeded;
     String resting;
+    String idle;
     String notPossible;
     String noModule;
     String noModuleText;
@@ -46,6 +48,8 @@ final class AppStrings {
 
     String why;
     String whyText;
+    String frameTime;
+    String comma = ", ";
     String measured;
 
     String sources;
@@ -94,8 +98,10 @@ final class AppStrings {
         s.on = "Đang hoạt động";
         s.partly = "Hoạt động một phần";
         s.running = "%d phần đang chạy";
+        s.runningAndResting = "%d phần đang chạy, %d phần đang nghỉ";
         s.notNeeded = "Không cần trên máy này";
         s.resting = "Đang nghỉ, dịch vụ của vivo đã lo";
+        s.idle = "Đang nghỉ, tự bật khi có app trợ năng cần đến";
         s.notPossible = "Máy không cho phép";
         s.noModule = "Chưa bật trong LSPosed";
         s.noModuleText = "Mở LSPosed, bật SmoothOrigin cho Khung hệ thống, rồi khởi động mềm.";
@@ -113,8 +119,9 @@ final class AppStrings {
         s.update = "Có bản mới %s";
         s.updateText = "Chạm để mở trang tải";
         s.why = "Vì sao mượt hơn";
-        s.whyText = "Màn hình %1$d Hz chỉ cho mỗi khung hình %2$.1f ms, trễ hơn là bạn thấy khựng. "
-                + "Chạm từng mục để xem vì sao nó giúp mượt hơn.";
+        s.whyText = "Máy chỉ có chừng này thời gian cho mỗi khung hình: %s. Trễ hơn là bạn thấy khựng. Mô-đun "
+                + "chạy ở mọi mức Hz. Chạm từng mục để xem vì sao nó giúp mượt hơn.";
+        s.frameTime = "%1$d Hz là %2$.1f ms";
         s.measured = "Số đo trên iQOO Z9 Turbo (V2352A), OriginOS 6.";
         s.improvements = List.of(
                 new Improvement("Ghép hình trên nhân CPU lớn",
@@ -211,8 +218,10 @@ final class AppStrings {
         s.on = "Active";
         s.partly = "Partly active";
         s.running = "%d improvements are running";
+        s.runningAndResting = "%d improvements are running, %d are resting";
         s.notNeeded = "Not needed on this phone";
         s.resting = "Resting, vivo's service takes care of it";
+        s.idle = "Resting, starts by itself when an accessibility app needs it";
         s.notPossible = "Not possible on this phone";
         s.noModule = "Not enabled in LSPosed";
         s.noModuleText = "Open LSPosed, enable SmoothOrigin for System Framework, then do a soft reboot.";
@@ -230,8 +239,9 @@ final class AppStrings {
         s.update = "Version %s is available";
         s.updateText = "Tap to open the download page";
         s.why = "Why it is smoother";
-        s.whyText = "A %1$d Hz display gives every frame only %2$.1f ms. When a frame is late, you see a stutter. "
-                + "Tap an item to see why it helps.";
+        s.whyText = "This is all the time there is for a frame: %s. When a frame is late, you see a stutter. The "
+                + "module works at every refresh rate. Tap an item to see why it helps.";
+        s.frameTime = "%2$.1f ms at %1$d Hz";
         s.measured = "Measured on iQOO Z9 Turbo (V2352A), OriginOS 6.";
         s.improvements = List.of(
                 new Improvement("Composing on the big cores",
@@ -335,8 +345,10 @@ final class AppStrings {
         s.on = "运行中";
         s.partly = "部分生效";
         s.running = "%d 项优化正在运行";
+        s.runningAndResting = "%d 项优化正在运行，%d 项暂停中";
         s.notNeeded = "此手机无需处理";
         s.resting = "暂停中，由 vivo 的服务处理";
+        s.idle = "暂停中，有无障碍应用需要时自动启用";
         s.notPossible = "此手机不支持";
         s.noModule = "未在 LSPosed 中启用";
         s.noModuleText = "打开 LSPosed，为“系统框架”启用 SmoothOrigin，然后软重启。";
@@ -354,7 +366,9 @@ final class AppStrings {
         s.update = "有新版本 %s";
         s.updateText = "点按打开下载页面";
         s.why = "为什么更流畅";
-        s.whyText = "%1$d Hz 屏幕留给每一帧的时间只有 %2$.1f 毫秒，晚了就会卡顿。点按每一项，看看它为什么能让手机更流畅。";
+        s.whyText = "留给每一帧的时间只有这么多：%s。晚了就会卡顿。模块在任何刷新率下都有效。点按每一项，看看它为什么能让手机更流畅。";
+        s.frameTime = "%1$d Hz 为 %2$.1f 毫秒";
+        s.comma = "，";
         s.measured = "数据测自 iQOO Z9 Turbo（V2352A），OriginOS 6。";
         s.improvements = List.of(
                 new Improvement("合成画面使用大核",
@@ -438,8 +452,10 @@ final class AppStrings {
         s.on = "Работает";
         s.partly = "Работает частично";
         s.running = "Активных улучшений: %d";
+        s.runningAndResting = "Активных улучшений: %d, отдыхают: %d";
         s.notNeeded = "Не требуется на этом телефоне";
         s.resting = "Отдыхает: этим занята служба vivo";
+        s.idle = "Отдыхает, включится сама, когда понадобится приложению специальных возможностей";
         s.notPossible = "Недоступно на этом телефоне";
         s.noModule = "Не включён в LSPosed";
         s.noModuleText = "Откройте LSPosed, включите SmoothOrigin для System Framework и сделайте мягкую перезагрузку.";
@@ -458,8 +474,10 @@ final class AppStrings {
         s.update = "Доступна версия %s";
         s.updateText = "Нажмите, чтобы открыть страницу загрузки";
         s.why = "Почему стало плавнее";
-        s.whyText = "На экране %1$d Гц у каждого кадра есть только %2$.1f мс. Если кадр опоздал, виден рывок. "
-                + "Нажмите на пункт, чтобы узнать, почему с ним плавнее.";
+        s.whyText = "Вот сколько времени есть на один кадр: %s. Если кадр опоздал, виден рывок. Модуль работает при "
+                + "любой частоте экрана. Нажмите на пункт, чтобы узнать, почему с ним плавнее.";
+        s.frameTime = "%2$.1f мс при %1$d Гц";
+        s.comma = "; ";
         s.measured = "Измерено на iQOO Z9 Turbo (V2352A), OriginOS 6.";
         s.improvements = List.of(
                 new Improvement("Сборка на больших ядрах",

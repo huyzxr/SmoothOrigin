@@ -96,7 +96,7 @@ final class DirectTouch implements Part {
         accessibility = service("accessibility");
         input = service("input");
         if (accessibility == null || input == null) {
-            return State.NOT_NEEDED; // The phone is still starting.
+            return State.IDLE; // The phone is still starting.
         }
         if (failed) {
             if (removed && reasons() == 0) {
@@ -108,7 +108,7 @@ final class DirectTouch implements Part {
         if (there && !main.hasCallbacks(check)) {
             checkSoon();
         }
-        return removed || there ? State.ACTIVE : State.NOT_NEEDED;
+        return removed || there ? State.ACTIVE : State.IDLE;
     }
 
     @Override

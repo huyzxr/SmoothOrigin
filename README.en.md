@@ -61,7 +61,7 @@ The module only runs inside `system_server` and leaves the home screen (`com.bbk
 | Volume keys answer sooner | Shortens the wait in `KeyCombinationManager`: none for volume up, 50 ms for volume down. From the press on, the threads that bring up the volume bar get priority through the same function OriginOS uses once the bar is there |
 | Closing apps costs less | Wraps `AudioService.mCacheWatcher` so other changes wait at least 5 seconds between audio permission checks. When you change a permission or install an app, Android still updates at once |
 
-The third and fifth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Resting, vivo's service takes care of it".
+The third and fifth parts only work while the service `vivo-vperf-hal-1-0` is off. If it is running, the app says "Resting, vivo's service takes care of it". The ninth and tenth parts only work while an accessibility app needs them. Without one, the app says "Resting, starts by itself when an accessibility app needs it".
 
 ## Results
 

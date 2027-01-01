@@ -19,6 +19,8 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /** The page of the app: whether the module works, why each improvement helps, and where everything comes from. */
 final class Screen {
@@ -90,7 +92,7 @@ final class Screen {
         page.addView(statusCard(), Look.fullWidth(look.dp(14)));
         update = updateCard();
         page.addView(update, Look.fullWidth(look.dp(14)));
-        heading(text.why, String.format(text.locale, text.whyText, refreshRate, 1000f / refreshRate));
+        heading(text.why, String.format(text.whyText, frameTimes(refreshRate)));
         page.addView(improvementsCard(), Look.fullWidth(look.dp(12)));
         page.addView(small(text.measured, Gravity.START), Look.fullWidth(look.dp(10)));
         heading(text.sources, null);
@@ -149,9 +151,11 @@ final class Screen {
     /** One mark for each improvement, in the order of the texts. Without Thermal Killer the card asks for it. */
     void showParts(int[] states, boolean thermalKiller) {
         int running = 0;
+        int resting = 0;
         boolean all = true;
         for (int state : states) {
             running += state == Part.State.ACTIVE.ordinal() ? 1 : 0;
+            resting += state == Part.State.RESTING.ordinal() || state == Part.State.IDLE.ordinal() ? 1 : 0;
             all &= state != Part.State.UNAVAILABLE.ordinal();
         }
         if (!thermalKiller && (all || running > 0)) {
@@ -159,7 +163,7 @@ final class Screen {
                     () -> actions.open(killerPage));
         } else if (all || running > 0) {
             showStatus(all ? Mood.GOOD : Mood.ATTENTION, all ? text.on : text.partly,
-                    String.format(text.running, running), null, null);
+                    String.format(resting > 0 ? text.runningAndResting : text.running, running, resting), null, null);
         } else {
             showStatus(Mood.BAD, text.unsupported, text.unsupportedText, null, null);
         }
@@ -168,6 +172,7 @@ final class Screen {
                 case ACTIVE -> mark(i, R.drawable.ic_check, Color.WHITE, GREEN, null);
                 case NOT_NEEDED -> mark(i, R.drawable.ic_minus, look.soft, look.raised, text.notNeeded);
                 case RESTING -> mark(i, R.drawable.ic_minus, look.soft, look.raised, text.resting);
+                case IDLE -> mark(i, R.drawable.ic_minus, look.soft, look.raised, text.idle);
                 case UNAVAILABLE -> mark(i, R.drawable.ic_alert, Color.WHITE, AMBER, text.notPossible);
             }
         }
@@ -228,6 +233,13 @@ final class Screen {
     }
 
     // ---- why it is smoother ----
+
+    /** How long a frame may take, at the highest rate and at the usual ones below it. */
+    private String frameTimes(int highest) {
+        return IntStream.concat(IntStream.of(highest), IntStream.of(120, 90, 60).filter(rate -> rate < highest))
+                .mapToObj(rate -> String.format(text.locale, text.frameTime, rate, 1000f / rate))
+                .collect(Collectors.joining(text.comma));
+    }
 
     private View improvementsCard() {
         LinearLayout card = look.card();

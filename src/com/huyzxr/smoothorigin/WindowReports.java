@@ -112,10 +112,10 @@ final class WindowReports implements Part {
         Object manager = Class.forName("android.os.ServiceManager").getMethod("getService", String.class)
                 .invoke(null, "window");
         if (manager == null) {
-            return State.NOT_NEEDED; // The phone is still starting.
+            return State.IDLE; // The phone is still starting.
         }
         keeper = keepers.get(controllers.get(manager));
-        return isWanted() ? State.ACTIVE : State.NOT_NEEDED;
+        return isWanted() ? State.ACTIVE : State.IDLE;
     }
 
     @Override
